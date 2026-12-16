@@ -5,7 +5,7 @@
 
   // ---------- 共用：火床與鋼的溫度模擬 ----------
   // 敲打熟練度 0..1：師傅示範時是滿的
-  G.hammerSkill = () => G.skill('hammer');
+  G.hammerSkill = () => G.skill('hammer') * (G.S && G.S.hard ? 0.4 : 1);
 
   const F = (G.Forge = {
     fire: 900, piece: null, night: 0,
@@ -17,7 +17,8 @@
       // 設備：爐床等級決定最高溫，風箱等級決定火力穩定度
       const eq = G.Career ? G.Career.equip() : { maxT: 1480, wob: 10 };
       this.t = (this.t || 0) + dt;
-      let target = bel ? eq.maxT + (Math.sin(this.t * 1.7) + Math.sin(this.t * 4.3) * 0.6) * eq.wob : 860;
+      const wob = eq.wob + (G.S && G.S.hard ? 80 : 0); // 沒練過的刀：火候更難掌握
+      let target = bel ? eq.maxT + (Math.sin(this.t * 1.7) + Math.sin(this.t * 4.3) * 0.6) * wob : 860;
       this.fire = G.approach(this.fire, target, bel ? 0.5 : 0.16, dt);
       G.audio.setFire(G.clamp((this.fire - 800) / 600, 0, 1));
       const p = this.piece;
@@ -140,8 +141,10 @@
       k: {}, // 刀裝（拵）
       pot: {}, // 陶藝
     };
+    G.S.hard = G.S.mode !== 'tutorial' && G.Career ? G.Career.hardOf(blade) : 0;
     G.learned.length = 0;
     if (G.Staff) G.Staff.sakite = false;
+    if (G.S.hard) setTimeout(() => ui.toast(`⚠ 你還沒做好過「${G.blade(blade.prereq).name}」。這一把的火候和手感都很難掌握：火會忽大忽小、敲打容易偏、淬火容易失敗。`, 'warn', 7000), 600);
     G.goto(blade.flow[0]);
   };
 
@@ -231,6 +234,7 @@
       }
       if (Math.random() < 0.3 * (1 - G.hammerSkill())) { ui.toast('敲偏了，這一鎚沒打在正中。（敲打熟練度越高越準）', 'warn', 1400); G.Career && G.Career.skillUp('hammer', 0.3); return; }
       this.weld++;
+      { const sc = R.anvilPos(); G.pop(this.weld >= this.need ? '熔接完成！' : '熔接！', this.weld >= this.need ? 'gold' : 'small', sc.x + G.rand(-40, 40), sc.y - 80); }
       G.Career && (G.Career.skillUp('hammer', 1), G.Career.skillUp('fire', 0.6));
       const fw = G.Staff.follow(a.x, a.y + 10, p.temp);
       if (!fw.miss && fw.power > 1 && this.weld < this.need && Math.random() < 0.6) this.weld++;
@@ -335,6 +339,7 @@
       G.audio.strike(0.5);
       R.cam.shake = 0.5;
       const layers = Math.pow(2, S.folds);
+      G.pop(`${layers.toLocaleString()} 層`, S.folds >= 12 && S.folds <= 15 ? 'gold' : 'small');
       ui.toast(`第 ${S.folds} 次折疊（${this.dir === '一文字' ? '同向' : '交叉'}）——現在約 ${layers.toLocaleString()} 層。`, 'note', 2200);
       if (S.folds === 1) ui.learn('hada');
       if (S.folds === 7) ui.toast('初段鍛打（下鍛え）大致完成。一般會再組合鋼塊進行精段鍛打（上鍛え），外層鋼（皮鉄）總共大約折 12～15 次。', 'note', 5000);
@@ -405,7 +410,7 @@
       if (!p.welded) {
         if (p.temp >= 1230) {
           p.weldHits++;
-          if (p.weldHits >= 3) { p.welded = true; ui.toast('層與層熔接好了，可以開始打長。', 'good', 1800); }
+          if (p.weldHits >= 3) { p.welded = true; ui.toast('層與層熔接好了，可以開始打長。', 'good', 1800); const ap = R.anvilPos(); G.pop('熔接！', 'small', ap.x, ap.y - 80); }
         } else {
           S.flaws.weld += 0.04;
           ui.toast('折返後要先「熔接加熱（沸かし）」：溫度不夠，層與層沒熔接上。', 'warn', 2200);
@@ -501,6 +506,7 @@
         this.w[n] = Math.max(0.12, this.w[n] * (j === 0 ? k : 1 - (1 - k) * 0.4));
       }
       p.temp -= 8;
+      if (!this.shapeHit && this.score() > 0.8) { this.shapeHit = true; G.pop('刀形對了！', 'gold'); G.audio.chime(); }
       this.setActions();
     },
     cutTip() {
@@ -663,11 +669,11 @@
       this.phase = 'quench';
       this.t = 0;
       const S = G.S, T = this.temps;
-      const fs = G.skill('fire'); // 看火熟練度：容許範圍更寬
-      const soft = T.filter((t) => t < 730 - fs * 25).length;
-      const hot = T.filter((t) => t > 880 + fs * 25).length;
+      const fs = G.skill('fire'), hd = S.hard || 0; // 看火熟練度：容許範圍更寬；沒練過的刀：更窄
+      const soft = T.filter((t) => t < 730 - fs * 25 + hd * 35).length;
+      const hot = T.filter((t) => t > 880 + fs * 25 - hd * 45).length;
       const max = Math.max(...T);
-      const crack = max > 960 + fs * 30 || (hot >= 3 && Math.random() < 0.5 - fs * 0.3) || (S.flaws.crack > 0.25 && Math.random() < 0.5);
+      const crack = max > 960 + fs * 30 - hd * 45 || (hot >= 3 && Math.random() < 0.5 - fs * 0.3 + hd * 0.2) || (S.flaws.crack > 0.25 && Math.random() < 0.5) || (hd && Math.random() < 0.12);
       G.Career && G.Career.skillUp('fire', !crack && !soft && !hot ? 25 : 8);
       const hi = S.hamonInfo || { mean: 0.3 };
       S.quench = { temps: T.slice(), soft, hot, crack, max };
@@ -692,7 +698,7 @@
       if (q.crack) lines.push('<p class="bad">⚠ 入水的瞬間傳出「キン」的一聲——<b>淬火裂紋（焼き割れ）</b>。刃口出現裂痕。溫度太高或鋼裡有隱藏的裂縫時容易發生。</p>');
       if (q.soft) lines.push(`<p class="warn">有 ${q.soft} 段溫度不夠（低於約 730°C），那些地方<b>沒有淬硬（焼きが入らない）</b>（沒有燒硬）。</p>`);
       if (q.hot && !q.crack) lines.push(`<p class="warn">有 ${q.hot} 段過熱，晶粒會變粗，刃紋（刃文）的沸會變得粗大。</p>`);
-      if (!q.crack && !q.soft && !q.hot) lines.push('<p class="good">加熱均勻，溫度恰到好處。刃口確實燒硬了。</p>');
+      if (!q.crack && !q.soft && !q.hot) { lines.push('<p class="good">加熱均勻，溫度恰到好處。刃口確實燒硬了。</p>'); G.pop('淬火成功！', 'gold'); G.audio.chime(); }
       if (G.Blade.P.soriK > 0.5) lines.push(`<p>刀身產生了約 <b>${S.sori.toFixed(1)} cm</b> 的弧度（反り）。</p>`);
       else if (G.nextId() === 'huihuo') lines.push('<p>整把刀都淬硬了——現在它硬得像玻璃，也脆得像玻璃。下一步要回火。</p>');
       const jp = G.Blade.P.soriK > 0.5; if (jp) { ui.learn('sori'); ui.learn('aitori'); }

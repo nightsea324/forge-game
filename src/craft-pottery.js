@@ -96,9 +96,9 @@
       const k = this.ring(), err = Math.min(Math.abs(k - 1), Math.abs(k)) ; // 越接近 0 或 1 越好
       this.presses++; this.rot += 0.5; this.flash = 1;
       G.audio.strike(0.9);
-      if (err < 0.12) { const n = Math.random() < 0.5 ? 2 : 1; this.bubbles = Math.max(0, this.bubbles - n); G.Career && G.Career.skillUp('throw', 0.5); }
+      if (err < 0.12) { G.pop('好！', 'small'); const n = Math.random() < 0.5 ? 2 : 1; this.bubbles = Math.max(0, this.bubbles - n); G.Career && G.Career.skillUp('throw', 0.5); }
       else if (err > 0.3 && Math.random() < 0.5) { this.bubbles++; ui.toast('節奏亂了，土折進了空氣。', 'warn', 1200); }
-      if (this.bubbles === 0 && !this.cleanWarned) { this.cleanWarned = true; ui.toast('切開來看，斷面已經沒有氣泡了。', 'good', 2000); }
+      if (this.bubbles === 0 && !this.cleanWarned) { this.cleanWarned = true; ui.toast('切開來看，斷面已經沒有氣泡了。', 'good', 2000); G.pop('氣泡清空！', 'gold'); G.audio.chime(); }
     },
     quickDo(q) { this.bubbles = Math.round((1 - q) * 5); this.finish(); },
     finish() {
@@ -163,7 +163,8 @@
       const L = this.layout(), last = this.last || [x, y]; this.last = [x, y];
       if (this.phase !== 'shape') return;
       const dx = x - last[0], dy = y - last[1], sp = Math.hypot(dx, dy);
-      if (sp > 26) { this.wobble += (sp - 26) * 0.012; } // 太急
+      const lim = G.S.hard ? 16 : 26;
+      if (sp > lim) { this.wobble += (sp - lim) * 0.012 * (G.S.hard ? 1.8 : 1); } // 太急
       const i = Math.round(((L.by - y) / (this.h * L.H0)) * (NR - 1));
       if (dy < -1 && Math.abs(dx) < Math.abs(dy) * 1.5) { // 往上拉
         const th = this.thick();
@@ -206,7 +207,7 @@
         else this.wobble = Math.min(1, this.wobble + dt * 0.05);
         if (this.wobble <= 0.02) {
           this.phase = 'shape'; this.wobble = 0;
-          ui.toast('土定心了，轉起來穩穩的。', 'good', 1800); G.audio.ui();
+          ui.toast('土定心了，轉起來穩穩的。', 'good', 1800); G.pop('定心！', 'gold'); G.audio.chime();
           ui.objective('拉坯：在坯壁上往上拖＝拉高（壁會變薄）；左右拖＝把那一段往外推或往內收。對準虛線輪廓。動作別太急。');
           ui.actions([{ label: '拉坯完成', id: 'done', primary: true, onClick: () => this.finish() }]);
         }
@@ -347,11 +348,11 @@
       if (this.reduce) this.T -= dt * 4; // 還原時燃燒不完全，溫度較難升
       const rate = (this.T - before) / dt; // 每秒升溫
       this.time += dt; this.maxT = Math.max(this.maxT, this.T);
-      if (this.T < 650 && rate > 28) { this.fast += dt; if (!this.fastWarned && this.fast > 0.6) { this.fastWarned = true; ui.toast('升溫太快了！600°C 以前坯體裡還有水氣，石英也在約 573°C 轉化膨脹——太急會裂。', 'warn', 4000); } }
+      if (this.T < 650 && rate > (G.S.hard ? 18 : 28)) { this.fast += dt; if (!this.fastWarned && this.fast > 0.6) { this.fastWarned = true; ui.toast('升溫太快了！600°C 以前坯體裡還有水氣，石英也在約 573°C 轉化膨脹——太急會裂。', 'warn', 4000); } }
       if (Math.abs(this.T - this.peak) <= 25) { this.soak += dt; if (this.reduce && this.T > 1000) this.reduceTime += dt; }
       if (this.T > this.peak + 40) { this.over += dt; if (!this.overWarned) { this.overWarned = true; ui.toast('溫度超過頂溫了，釉會流、坯體可能軟化變形。', 'bad', 3000); } }
       this.hist.push(this.T); if (this.hist.length > 600) this.hist.shift();
-      if (this.soak >= 6 && !this.soakToast) { this.soakToast = true; ui.toast('頂溫保持夠久了，釉已經熔透。可以停火了。', 'good', 2500); this.setActions(); }
+      if (this.soak >= 6 && !this.soakToast) { this.soakToast = true; ui.toast('頂溫保持夠久了，釉已經熔透。可以停火了。', 'good', 2500); G.pop('釉熔透了！', 'gold'); G.audio.chime(); this.setActions(); }
       if (Math.random() < dt * 2) this.setActions();
       ui.heat(this.T, '窯內');
       ui.status([
@@ -396,7 +397,7 @@
       if (!reduced) lines.push(`<p class="warn">青瓷釉沒有還原：燒成了黃綠色而不是青色。高溫時要關小煙道，讓窯裡缺氧，釉裡的鐵才會變成青色。</p>`);
       if (runs) lines.push('<p class="warn">釉流下來在底部積了一圈。</p>');
       if (slump) lines.push('<p class="warn">器形有點軟塌變形——溫度太高，或土耐不了這個溫度。</p>');
-      if (!lines.length) lines.push('<p class="good">開窯！釉面熔得剛好，顏色漂亮，沒有裂也沒有爆。</p>');
+      if (!lines.length) { lines.push('<p class="good">開窯！釉面熔得剛好，顏色漂亮，沒有裂也沒有爆。</p>'); setTimeout(() => { G.celebrate(null, null, 50, true); G.audio.chime(true); }, 300); }
       ui.card({
         kicker: '開窯', title: burst ? '爆了……' : crack ? '有裂紋' : '出窯', wide: true,
         body: `<canvas id="kama-pot" width="500" height="240" style="width:100%;max-width:420px;display:block;margin:0 auto"></canvas>${lines.join('')}` + ui.knowHtml(['kama']),

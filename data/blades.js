@@ -16,7 +16,7 @@
       material: 'bar', basePay: 120, days: 1, stones: ['kongo', 'nakanagura', 'koma'],
     },
     {
-      id: 'hocho', name: '菜刀（包丁）', region: '日本・鄉間鐵匠（野鍛冶）', enabled: true, unlockRep: 0, profile: 'hocho',
+      id: 'hocho', name: '菜刀（包丁）', region: '日本・鄉間鐵匠（野鍛冶）', enabled: true, prereq: 'kogatana', matQty: 1, unlockRep: 0, profile: 'hocho',
       desc: '不用敲，直接拿鋼板用銼刀或砂輪「磨」出刀形（研削塑形），再淬火、研磨。',
       flow: ['kezuri', 'yaki', 'togi', 'shito', 'result'],
       material: 'bar', basePay: 150, days: 1, stones: ['kongo', 'nakanagura', 'koma'],
@@ -28,19 +28,19 @@
       material: null, basePay: 60, days: 0, stones: ['binsui', 'nakanagura', 'koma'],
     },
     {
-      id: 'tanto', name: '短刀', region: '日本', enabled: true, unlockRep: 20, profile: 'tanto',
+      id: 'tanto', name: '短刀', region: '日本', enabled: true, prereq: 'hocho', matQty: 1, unlockRep: 0, profile: 'tanto',
       desc: '刀身約一尺（約 30 cm）以下、幾乎沒有弧度（反り）。要選鋼、折疊鍛打、塗土出刃紋（刃文）。',
       flow: ['sort', 'tsumi', 'fold', 'tsukuri', 'hizukuri', 'tsuchi', 'yaki', 'togi', 'mei', 'saya', 'shito', 'result'],
       material: 'tama', basePay: 420, days: 3,
     },
     {
-      id: 'baat', name: '詠春八斬刀（一對）', region: '中國・廣東', enabled: true, unlockRep: 40, profile: 'baat',
+      id: 'baat', name: '詠春八斬刀（一對）', region: '中國・廣東', enabled: true, prereq: 'tanto', matQty: 2, unlockRep: 0, profile: 'baat',
       desc: '詠春拳的雙刀。刀身短而寬、D 形護手。熟鐵夾鋼鍛接，整體淬火後看回火色回火，兩把要配得一樣重。',
       flow: ['jiagang', 'hizukuri', 'yaki', 'huihuo', 'togi', 'hushou', 'shito', 'result'],
       material: 'jia', basePay: 600, days: 3, stones: ['cn_cu', 'cn_zhong', 'cn_xi'],
     },
     {
-      id: 'katana', name: '日本刀（打刀）', region: '日本', enabled: true, unlockRep: 80, profile: 'katana',
+      id: 'katana', name: '日本刀（打刀）', region: '日本', enabled: true, prereq: 'baat', matQty: 3, unlockRep: 0, profile: 'katana',
       desc: '砂鐵精鋼（玉鋼）折疊鍛打、包鋼構造、塗土淬火出刃紋（刃文）與弧度（反り）。最後配上刀鎺（鎺）、刀鐔（鐔）、刀柄（柄）與刀鞘（鞘）。',
       flow: ['sort', 'tsumi', 'fold', 'tsukuri', 'hizukuri', 'tsuchi', 'yaki', 'togi', 'mei', 'habaki', 'tsuba', 'tsuka', 'saya', 'shito', 'result'],
       material: 'tama', basePay: 1600, days: 6,
@@ -52,12 +52,12 @@
       flow: ['neri', 'rokuro', 'yuyaku', 'kama', 'result'], material: 'clay', basePay: 180, days: 3,
     },
     {
-      id: 'kabin', craft: 'pottery', name: '花瓶', region: '陶藝', enabled: true, unlockRep: 25, shape: 'kabin', clay: 'stone',
+      id: 'kabin', craft: 'pottery', name: '花瓶', region: '陶藝', enabled: true, prereq: 'chawan', matQty: 1, unlockRep: 0, shape: 'kabin', clay: 'stone',
       desc: '高身、細頸的花瓶。拉得越高壁越薄，越容易塌。',
       flow: ['neri', 'rokuro', 'yuyaku', 'kama', 'result'], material: 'clay', basePay: 380, days: 4,
     },
     {
-      id: 'seiji', craft: 'pottery', name: '青瓷碗', region: '陶藝', enabled: true, unlockRep: 50, shape: 'seiji', clay: 'porc', glaze: 'seiji',
+      id: 'seiji', craft: 'pottery', name: '青瓷碗', region: '陶藝', enabled: true, prereq: 'kabin', matQty: 2, unlockRep: 0, shape: 'seiji', clay: 'porc', glaze: 'seiji',
       desc: '用瓷土、上青瓷釉，燒到約 1280°C 並以還原燒呈現青色。',
       flow: ['neri', 'rokuro', 'yuyaku', 'kama', 'result'], material: 'clay', basePay: 760, days: 4,
     },
@@ -144,21 +144,21 @@
 
   // 選刀種（自由鍛造用）
   G.chooseBlade = function (onPick) {
-    const unlocked = (b) => b.enabled && (!G.Career || G.Career.unlocked(b));
+    const unlocked = (b) => b.enabled;
     const list = G.BLADES.filter((b) => !b.orderOnly);
-    const opt = (b) => `<div class="choice blade-choice${unlocked(b) ? '' : ' locked'}" data-id="${b.id}">
-      <h4>${b.name}</h4><div class="region">${b.region}</div><p>${b.desc}</p>${b.enabled ? (unlocked(b) ? '' : `<div class="soon">名聲 ${b.unlockRep} 解鎖</div>`) : '<div class="soon">尚未開放</div>'}</div>`;
+    const badge = (b) => (!b.enabled ? '<div class="soon">尚未開放</div>' : G.Career && !G.Career.ready(b) ? `<div class="soon hard">沒練過・很難</div>` : '');
+    const opt = (b) => `<div class="choice blade-choice${b.enabled ? '' : ' locked'}" data-id="${b.id}">
+      <h4>${b.name}</h4><div class="region">${b.region}</div><p>${b.desc}</p>${badge(b)}${G.Career && b.enabled && !G.Career.ready(b) ? `<p class="dim">建議先做好「${G.blade(b.prereq).name}」</p>` : ''}</div>`;
     G.ui.card({
       kicker: '自由鍛造',
       title: '這一次要做什麼？',
       wide: true,
       body: `<div class="choices blades">${list.map(opt).join('')}</div>
-        <p class="dim">自由練習不花錢、不計名聲。刀種與器物隨工房的名聲解鎖。</p>`,
+        <p class="dim">自由練習不花錢、不計名聲。每一種都能做，但還沒練熟前一種的話，火候、手感都很難掌握。</p>`,
       buttons: [{ label: '返回', onClick: () => G.goto('title') }],
       mount: (body) => body.querySelectorAll('.choice').forEach((el) => el.addEventListener('click', () => {
         const b = G.blade(el.dataset.id);
         if (!b.enabled) { G.ui.toast(`${b.name}還在準備中，敬請期待。`, '', 2200); return; }
-        if (!unlocked(b)) { G.ui.toast(`工房名聲達到 ${b.unlockRep} 才能鍛造${b.name}。`, 'warn', 2400); return; }
         G.audio.ui(); G.ui.closeCard();
         (onPick || ((id) => G.newGame(id, { mode: 'free' })))(b.id);
       })),

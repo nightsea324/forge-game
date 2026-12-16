@@ -24,6 +24,7 @@
 <script src="../src/stages-bench.js"></script>
 <script src="../src/stages-koshirae.js"></script>
 <script src="../src/stages-china.js"></script>
+<script src="../src/juice.js"></script>
 <script src="../src/career.js"></script>
 <script src="../src/staff.js"></script>
 <script src="../src/stages-grind.js"></script>
@@ -78,9 +79,15 @@ function saya(color) {
 function shito() {
   G.ui.closeCard();
   const st = G.STAGES.shito; st.startRound();
-  for (let n = 0; n < 3000 && Math.abs(st.needle()) > 0.05; n++) st.t += 0.003;
-  st.swing();
-  for (let i = 0; i < 400 && st.phase !== 'done'; i++) st.update(0.05);
+  for (let g = 0; g < 5000 && st.phase !== 'done'; g++) {
+    if (st.phase === 'aim') {
+      const k = st.kind();
+      if (k === 'cut') { for (let n = 0; n < 3000 && Math.abs(st.needle()) > 0.05; n++) st.t += 0.003; st.swing(); }
+      else if (k === 'dummy') { for (let n = 0; n < 8000; n++) { const c = st.cross(); if (Math.hypot(c[0], c[1] + 0.25) < 0.08) break; st.t += 0.003; } st.swing(); }
+      else { G.input.uiHold.charge = true; for (let n = 0; n < 400 && !(st.charge > 0.72 && st.charge < 0.85); n++) st.update(0.02); G.input.uiHold.charge = false; st.update(0.02); }
+    }
+    st.update(0.05);
+  }
   if (!G.S.test) throw new Error('試刀沒完成');
   G.ui.closeCard();
   log('   試刀 ' + G.S.test.results.map((r) => r.name + ' ' + Math.round(r.score * 100)).join('・'));
@@ -181,7 +188,7 @@ function run() {
       d.tutorialDone = true; d.inv.bar = 1; const money0 = d.money;
       G.goto('workshop'); G.ui.closeCard();
       const o = { id: 1, client: 'farmer', blade: 'kogatana', min: 40, req: null, pay: 120, deadline: 99 };
-      d.orders = [o]; C.accept(o); G.ui.closeCard();
+      d.orders = [o]; C.accept(o, true); G.ui.closeCard();
       if (G.stageId !== 'hizukuri' || G.S.mode !== 'career') throw new Error('stage ' + G.stageId);
       shape(G.STAGES.hizukuri); G.ui.closeCard(); G.nextStage(); G.ui.closeCard();
       quench(); G.ui.closeCard(); G.nextStage(); G.ui.closeCard();
@@ -227,7 +234,7 @@ function run() {
       d.money = 5000; d.rep = 30; d.apprentices = []; G.Staff.hire(); d.machines.grinder = true;
       d.inv.tama_high = 1; d.inv.tama_low = 0; d.inv.tama_mid = 0;
       const o = { id: 2, client: 'samurai', blade: 'tanto', min: 40, req: 'nocrack', pay: 400, deadline: 99 };
-      d.orders = [o]; C.accept(o);
+      d.orders = [o]; C.accept(o, true);
       if (G.stageId !== 'sort' || !G.Staff.canDelegate('sort')) throw new Error('不能代做分選');
       G.ui.closeCard(); G.Staff.delegate('sort'); G.ui.closeCard();
       log('   弟子分選 sortScore=' + G.S.sortScore.toFixed(2));
@@ -269,7 +276,7 @@ function run() {
     step('菜刀：研削塑形', () => {
       const C = G.Career, d = C.data; d.inv.bar = 2; d.machines.grinder = false;
       const o = { id: 3, client: 'housewife', blade: 'hocho', min: 45, req: null, pay: 150, deadline: 99 };
-      d.orders = [o]; C.accept(o); G.ui.closeCard();
+      d.orders = [o]; C.accept(o, true); G.ui.closeCard();
       const st = G.STAGES.kezuri, L = st.layout(), sl = L.len / 48;
       G.input.down = true;
       for (let pass = 0; pass < 400 && st.excess() > 0.006; pass++) for (let i = 0; i < 48; i++) {
@@ -287,7 +294,7 @@ function run() {
     step('修刀單', () => {
       const C = G.Career, d = C.data, m0 = d.money, day0 = d.day;
       const o = { id: 4, client: 'farmer', blade: 'repair', min: 40, req: null, pay: 60, deadline: 99 };
-      d.orders = [o]; C.accept(o); G.ui.closeCard();
+      d.orders = [o]; C.accept(o, true); G.ui.closeCard();
       if (G.stageId !== 'togi') throw new Error('stage ' + G.stageId);
       polish(G.STAGES.togi); G.ui.closeCard(); G.nextStage();
       log('   修刀 ' + G.STAGES.result.r.total + '点　錢 ' + m0 + ' → ' + d.money + '　天數 ' + day0 + ' → ' + d.day);
@@ -295,7 +302,7 @@ function run() {
     step('熟練後快速完成', () => {
       const C = G.Career, d = C.data; d.inv.bar = 1; d.mastery = { hizukuri: 3, yaki: 3, togi: 3, shito: 3 };
       const o = { id: 5, client: 'farmer', blade: 'kogatana', min: 40, req: null, pay: 120, deadline: 99 };
-      d.orders = [o]; C.accept(o);
+      d.orders = [o]; C.accept(o, true);
       if (!C.canQuick('hizukuri') || !document.querySelector('#modal').textContent.includes('憑經驗快速完成')) throw new Error('沒有快速完成按鈕');
       G.ui.closeCard(); C.quick('hizukuri'); G.ui.closeCard(); G.nextStage(); G.ui.closeCard();
       C.quick('yaki'); for (let i = 0; i < 140; i++) G.STAGES.yaki.update(0.05); G.ui.closeCard();
@@ -306,7 +313,7 @@ function run() {
     step('陶藝：茶碗', () => {
       const C = G.Career, d = C.data; d.inv.clay = 1;
       const o = { id: 6, client: 'chajin', blade: 'chawan', min: 40, req: null, pay: 200, deadline: 99 };
-      d.orders = [o]; C.accept(o);
+      d.orders = [o]; C.accept(o, true);
       if (G.stageId !== 'neri') throw new Error('stage ' + G.stageId);
       G.ui.closeCard(); const n = G.STAGES.neri; n.chooseClay(); G.ui.closeCard(); G.S.pot.clay = 'stone'; G.S.pot.clayScore = 1; n.startWedge();
       for (let i = 0; i < 80 && n.bubbles > 0; i++) { n.t = 1 / 0.9 * Math.ceil(n.t * 0.9 + 0.001) - 0.01; n.press(); }

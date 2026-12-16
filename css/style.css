@@ -161,3 +161,42 @@ table.score td:nth-child(2) { color: var(--dim); }
 .btn:disabled { opacity: 0.4; cursor: default; }
 .changelog { margin: 0; padding-left: 20px; line-height: 1.9; max-height: 55vh; overflow-y: auto; }
 .changelog li.sub { margin-left: 22px; font-size: 13px; color: var(--dim); list-style: circle; }
+
+/* 回饋與獎勵 */
+.pop { position: fixed; z-index: 70; transform: translate(-50%, -50%); font-size: 34px; letter-spacing: 0.1em; font-weight: bold; color: #c8f0cc; text-shadow: 0 0 18px rgba(143,199,154,0.9), 0 3px 8px #000; pointer-events: none; animation: popup 1.3s ease-out forwards; white-space: nowrap; }
+.pop.gold { color: #ffe2a0; font-size: 42px; text-shadow: 0 0 24px rgba(255,180,80,0.95), 0 3px 10px #000; }
+.pop.small { font-size: 22px; color: #ffe2a0; text-shadow: 0 0 12px rgba(255,180,80,0.8), 0 2px 6px #000; }
+.pop.bad { color: #ffb0a0; text-shadow: 0 0 18px rgba(220,80,60,0.9), 0 3px 8px #000; }
+@keyframes popup { 0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } 30% { transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -110%) scale(1); } }
+.ember { position: fixed; z-index: 69; width: 6px; height: 6px; border-radius: 50%; pointer-events: none; box-shadow: 0 0 10px currentColor; animation: ember 1.4s ease-out forwards; }
+@keyframes ember { 0% { transform: translate(0, 0) scale(1); opacity: 1; } 100% { transform: translate(var(--dx), calc(var(--dy) + 120px)) scale(0.3); opacity: 0; } }
+.card { position: relative; }
+.stamp { position: absolute; top: 18px; right: 28px; z-index: 3; padding: 8px 16px; border: 4px double #d8402c; color: #e8503a; font-size: 30px; font-weight: bold; letter-spacing: 0.15em; transform: rotate(-12deg); background: rgba(40,10,6,0.55); box-shadow: 0 0 30px rgba(216,64,44,0.35); animation: stampin 0.45s cubic-bezier(.2,1.6,.4,1) both; pointer-events: none; }
+.stamp.dull { border-color: #7a7060; color: #9a9080; box-shadow: none; }
+@keyframes stampin { 0% { opacity: 0; transform: rotate(-12deg) scale(3); } 70% { opacity: 1; transform: rotate(-12deg) scale(0.92); } 100% { transform: rotate(-12deg) scale(1); } }
+.res-total { color: #ffe2a0; font-size: 30px; }
+.score tr.rv { animation: rowin 0.35s both; }
+@keyframes rowin { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+.score .bar { display: inline-block; width: 80px; height: 6px; background: rgba(255,255,255,0.08); margin-right: 10px; vertical-align: middle; }
+.score .bar i { display: block; height: 100%; width: 0; animation: barfill 0.6s ease-out forwards; background: var(--good); }
+.score .bar i.warn { background: var(--warn); } .score .bar i.bad { background: var(--bad); }
+@keyframes barfill { to { width: var(--w); } }
+.settle { margin: 14px 0; padding: 14px 18px; border: 1px solid var(--line); background: rgba(255,255,255,0.03); }
+.settle.ok { border-color: rgba(216,168,104,0.6); box-shadow: inset 0 0 30px rgba(216,168,104,0.08); }
+.settle .react { font-size: 17px; color: #f3e9d8; margin: 0 0 8px; }
+.srow { display: flex; justify-content: space-between; font-size: 16px; padding: 3px 0; }
+.srow b { color: var(--gold); font-size: 20px; margin-left: auto; margin-right: 6px; }
+.srow.tip b { color: #ffe2a0; }
+.srow.total { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; }
+.srow.total b { font-size: 24px; }
+.repline { display: flex; justify-content: space-between; margin-top: 10px; font-size: 14px; }
+.repline b { color: var(--gold); }
+.repbar { height: 10px; background: rgba(255,255,255,0.08); margin-top: 6px; overflow: hidden; }
+.repbar i { display: block; height: 100%; background: linear-gradient(90deg, #c87a2a, #ffd27a); box-shadow: 0 0 12px rgba(255,180,80,0.6); transition: width 0.8s ease-out; }
+.unlock { margin-top: 10px; padding: 10px; text-align: center; font-size: 18px; color: #ffe2a0; border: 1px solid rgba(255,210,122,0.6); background: rgba(255,180,80,0.1); animation: glow 1.2s ease-in-out infinite alternate; }
+@keyframes glow { to { box-shadow: 0 0 24px rgba(255,180,80,0.5); } }
+.toast.ach { border-left-color: #ffd27a; background: rgba(40,28,10,0.97); font-size: 18px; }
+
+.tag-hard { margin-left: 8px; font-size: 12px; color: #ffb0a0; border: 1px solid rgba(220,100,80,0.6); padding: 1px 6px; vertical-align: middle; }
+.hub-row.hard h4 { color: #e0a090; }
+.blade-choice .soon.hard { color: #ffb0a0; border-color: rgba(220,100,80,0.6); }

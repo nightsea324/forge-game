@@ -107,4 +107,23 @@
     const g = ac.createGain(); g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
     o.connect(g).connect(master); o.start(t); o.stop(t + 0.2);
   };
+  // 獎勵音效：和弦琶音、錢幣、蓋印
+  const tone = (freq, t, dur, vol, type) => {
+    const o = ac.createOscillator(); o.type = type || 'triangle'; o.frequency.value = freq;
+    const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.05);
+  };
+  G.audio.chime = function (big) {
+    if (!ac || !G.audio.enabled) return;
+    const t = ac.currentTime, notes = big ? [523, 659, 784, 1047, 1319] : [587, 740, 880];
+    notes.forEach((f, i) => tone(f, t + i * 0.09, big ? 1.2 : 0.6, 0.08));
+  };
+  G.audio.coin = function () {
+    if (!ac || !G.audio.enabled) return;
+    const t = ac.currentTime; tone(1568, t, 0.12, 0.05, 'square'); tone(2093, t + 0.06, 0.18, 0.04, 'square');
+  };
+  G.audio.stamp = function () {
+    if (!ac || !G.audio.enabled) return;
+    const t = ac.currentTime; tone(90, t, 0.35, 0.3, 'sine'); tone(180, t, 0.15, 0.12, 'triangle');
+  };
 })(window.G);
