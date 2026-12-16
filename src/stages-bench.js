@@ -528,7 +528,7 @@
       const S = G.S, r = this.score(), b = G.curBlade();
       this.r = r;
       const rows = r.items.map((it) => `<tr><td>${it[0]}</td><td>${it[1]}</td><td class="${it[2] >= 0.75 ? 'good' : it[2] >= 0.45 ? 'warn' : 'bad'}">${Math.round(it[2] * 100)}</td></tr>`).join('');
-      const desc = [S.mei ? `銘「${S.mei}」` : b.name, S.hamonInfo ? G.t(S.hada) : '', S.hamonInfo ? G.t(S.hamonInfo.type) : '',
+      const desc = S.pot && S.pot.fire ? [b.name, G.Pottery.CLAYS[S.pot.clay].name, G.Pottery.GLAZES[S.pot.glaze] && G.Pottery.GLAZES[S.pot.glaze].name].filter(Boolean).join('・') : [S.mei ? `銘「${S.mei}」` : b.name, S.hamonInfo ? G.t(S.hada) : '', S.hamonInfo ? G.t(S.hamonInfo.type) : '',
         G.Blade.P.soriK > 0.5 ? `弧度（反り） ${S.sori.toFixed(1)} cm` : '', S.construction ? G.t({ kobuse: '甲伏せ', honsanmai: '本三枚', maru: '丸鍛え' }[S.construction]) : '',
         S.temper ? `回火：刃口${G.temperColor(S.temper.te).name}・刀背${G.temperColor(S.temper.ts).name}` : ''].filter(Boolean).join('・');
       let settle = '', buttons;
@@ -539,7 +539,7 @@
         settle = '<p class="good">師傅：「全部的工序你都看過一遍了。不過這是我的火爐、我的鋼。你的工房要從小刀開始——先把火候練熟。」</p>';
         buttons = [{ label: '出師！開設自己的工房', primary: true, onClick: () => { G.Career.data.tutorialDone = true; G.Career.save(); G.goto('workshop'); } }];
       } else {
-        buttons = [{ label: '再鍛一振', primary: true, onClick: () => G.chooseBlade() }, { label: '回標題', onClick: () => G.goto('title') }];
+        buttons = [{ label: b.craft === 'pottery' ? '再做一件' : '再鍛一振', primary: true, onClick: () => G.chooseBlade() }, { label: '回標題', onClick: () => G.goto('title') }];
       }
       ui.card({
         kicker: '鑑定書',
@@ -561,6 +561,7 @@
       const g0 = x.createLinearGradient(0, 0, 0, CH); g0.addColorStop(0, '#1a1613'); g0.addColorStop(1, '#0d0b09');
       x.fillStyle = g0; x.fillRect(0, 0, 900, CH);
       const polish = { scale: 0, rough: 0, lustre: 1, hamonVis: 1, hadaVis: 1 };
+      if (S.pot && S.pot.fire) { cv.width = 500 * 2; cv.height = 240 * 2; cv.style.aspectRatio = '500 / 240'; cv.style.maxWidth = '460px'; cv.style.margin = '0 auto'; G.Pottery.drawFinal(cv); return; }
       if (S.blade === 'baat') {
         [55, 125].forEach((y) => {
           const g = B.geom(150, y, 1000, 26, 0);
@@ -594,7 +595,7 @@
       add(has('fold'), ['折返次數', `${f} 次`, f >= 12 && f <= 16 ? 1 : f < 12 ? f / 12 : Math.max(0, 1 - (f - 16) / 8), 10]);
       add(has('sort'), ['雜質殘留', imp < 0.05 ? '幾乎沒有' : imp < 0.15 ? '少' : '多', 1 - G.clamp(imp * 4, 0, 1), 10]);
       add(has('jiagang'), ['夾鋼構造', S.jiaScore >= 1 ? '鋼在中間，正確' : '疊法有誤', S.jiaScore == null ? 1 : S.jiaScore, 10]);
-      items.push(['鍛造瑕疵（裂紋、熔接不良、氧化、過燒）', fl < 0.05 ? '無' : fl < 0.25 ? '輕微' : '明顯', 1 - G.clamp(fl * 1.5, 0, 1), 15]);
+      add(!(S.pot && S.pot.fire), ['鍛造瑕疵（裂紋、熔接不良、氧化、過燒）', fl < 0.05 ? '無' : fl < 0.25 ? '輕微' : '明顯', 1 - G.clamp(fl * 1.5, 0, 1), 15]);
       add(has('hizukuri'), ['刀形（熱鍛塑形）', '', S.profileScore, has('fold') ? 10 : 25]);
       add(has('tsuchi'), ['刃紋（刃文）', (hi.type ? G.t(hi.type) : '') + (S.clayQuality != null ? `・刃紋顆粒（沸・匂）${S.clayQuality > 0.85 ? '細緻' : S.clayQuality > 0.7 ? '尚可' : '粗'}` : ''), (1 - (hi.min < 0.08 ? 0.5 : 0) - (hi.max > 0.62 ? 0.4 : 0)) * (0.8 + 0.2 * (S.clayQuality == null ? 1 : S.clayQuality)), 10]);
       add(has('yaki'), ['淬火', q.crack ? '淬火裂紋' : q.soft ? '淬火不均' : q.hot ? '過熱' : '良好', q.crack ? 0 : G.clamp(1 - q.soft * 0.12 - q.hot * 0.06, 0, 1), has('fold') ? 15 : 25]);
@@ -614,12 +615,25 @@
       }
       add(has('shito'), ['試刀', S.test ? S.test.results.map((r) => `${r.name}${Math.round(r.score * 100)}`).join('・') : '', S.test ? S.test.score : 0, 15]);
       add(has('kezuri'), ['刀形（研削塑形）', '', S.kezuriScore || 0, 25]);
+      if (S.pot && S.pot.fire) {
+        const pt = S.pot, f = pt.fire;
+        items.push(['選土', pt.clayScore >= 1 ? G.Pottery.CLAYS[pt.clay].name : '選錯土', pt.clayScore, 5]);
+        items.push(['練土', pt.bubbles ? `殘留氣泡 ${pt.bubbles}` : '沒有氣泡', 1 - Math.min(1, (pt.bubbles || 0) / 8), 10]);
+        items.push(['拉坯（器形）', pt.collapses ? `塌了 ${pt.collapses} 次` : '', pt.throwScore || 0, 25]);
+        items.push(['乾燥', pt.dryScore >= 1 ? '陰乾' : '乾燥不當', pt.dryScore == null ? 1 : pt.dryScore, 5]);
+        items.push(['施釉', `${G.Pottery.GLAZES[pt.glaze] ? G.Pottery.GLAZES[pt.glaze].name : ''}・${pt.glazeThick < 2 ? '偏薄' : pt.glazeThick <= 3 ? '厚度剛好' : '偏厚'}`, (pt.dipScore || 0) * (pt.glazeScore == null ? 1 : pt.glazeScore), 15]);
+        items.push(['窯燒', f.burst ? '爆裂' : f.crack ? '有裂紋' : f.under ? '生燒' : !f.reduced ? '沒有還原' : '良好', f.burst ? 0 : f.crack ? f.score * 0.4 : f.score, 25]);
+      }
       if (k.sayaScore != null) items.push(['刀鞘（鞘）', k.carveScore > 0.8 ? '槽挖得平順' : '槽有偏差', k.sayaScore, 5]);
       const wsum = items.reduce((a, it) => a + it[3], 0);
       let total = Math.round(items.reduce((a, it) => a + G.clamp(it[2], 0, 1) * it[3], 0) / wsum * 100);
       if (S.machine) { total = Math.min(total, 85); items.push(['工法', '現代工法（使用機器）：最高 85 分', 0.85, 0]); }
       let grade;
-      if (q.crack) { total = Math.min(total, 30); grade = '失敗之作——淬火裂紋'; }
+      const pf = S.pot && S.pot.fire;
+      if (pf && pf.burst) { total = Math.min(total, 25); grade = '失敗之作——窯裡爆裂'; }
+      else if (pf && pf.crack) { total = Math.min(total, 55); grade = total >= 40 ? '有傷的作品' : '鈍作'; }
+      else if (q.crack) { total = Math.min(total, 30); grade = '失敗之作——淬火裂紋'; }
+      else if (pf) grade = total >= 90 ? '名品' : total >= 75 ? '佳作' : total >= 60 ? '良品' : total >= 40 ? '日用品' : '次品';
       else if (total >= 90) grade = '名刀';
       else if (total >= 75) grade = '利刃';
       else if (total >= 60) grade = '良匠之作';

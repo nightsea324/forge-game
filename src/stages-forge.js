@@ -112,14 +112,14 @@
       ui.card({
         kicker: '鍛刀',
         title: '鍛刀　—　從一塊鋼到一振名刀',
-        body: `<p class="lead">你是一名見習刀匠。先在師傅的工房看他示範最難的日本刀（打刀），從選鋼一路做到刀裝；之後開自己的工房，從小刀做起、接訂單、買材料、升級火爐，一步步做到名刀。</p>
+        body: `<p class="lead">你是一名見習工匠。先在師傅的工房看他示範最難的日本刀（打刀），從選鋼一路做到刀裝；之後開自己的工房，從小刀做起、接訂單、買材料、升級火爐，一步步做到名刀。工房也接陶藝的工作：練土、拉坯、施釉、窯燒。</p>
           <p>每一道工序背後都有它的道理。鍛冶場很暗：溫度不顯示數字，要靠<b>鋼的顏色</b>判斷（右上角可以開關「看火色（色見）補助」）。學到的知識會記在<b>鍛冶筆記（鍛冶帳）</b>（Tab 鍵）裡。</p>
           ${cont ? `<p class="dim">工房存檔：第 ${d.day} 天・${d.money} 文・名聲 ${d.rep}</p>` : ''}
           <p class="dim">建議戴耳機。第一次點擊後會開始播放聲音。　版本 ${G.VERSION}</p>`,
         buttons: [
           { label: d.tutorialDone ? '再看一次師傅示範' : '新手教學：師傅示範（打刀）', primary: !d.tutorialDone, onClick: () => G.newGame('katana', { mode: 'tutorial' }) },
           { label: cont ? '繼續工房' : d.tutorialDone ? '開設工房' : '跳過教學，直接開工房', primary: d.tutorialDone, onClick: () => { d.tutorialDone = true; C.save(); G.goto('workshop'); } },
-          { label: '自由鍛造', onClick: () => G.chooseBlade() },
+          { label: '自由練習', onClick: () => G.chooseBlade() },
           ...(cont ? [{ label: '重新開始工房', onClick: () => { if (confirm('確定要清除工房存檔、從第一天重新開始嗎？')) { C.reset(); G.goto('workshop'); } } }] : []),
         ],
         wide: true,
@@ -143,6 +143,7 @@
       construction: null, profileScore: 0, hamon: null, hamonInfo: null,
       quench: null, sori: 1.5 * G.Blade.P.soriK, polishMistakes: 0, mei: '',
       k: {}, // 刀裝（拵）
+      pot: {}, // 陶藝
     };
     G.learned.length = 0;
     if (G.Staff) G.Staff.sakite = false;

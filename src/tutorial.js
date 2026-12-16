@@ -77,6 +77,24 @@
       { text: '磨<b>前段</b>（離護手遠）會讓重心往手邊移；磨<b>後段</b>會讓重心往前移。兩種都會減輕重量。<br>先磨比較重的那一把。', el: () => '#actions', done: () => S('hushou').grinds >= 3 },
       { text: '看右邊：<b>重量差 6 g 以內、重心差 0.3 cm 以內</b>都變綠色，就按「配對完成」。', el: () => '#status' },
     ],
+    neri: [
+      { text: '右邊的<b>橘色圓圈</b>會一直縮小。縮到和<b>綠色外框重疊</b>的瞬間按 <kbd>Space</kbd>（或點擊）推壓。', el: () => act('Space'), done: () => S('neri').presses >= 3 },
+      { text: '節奏抓準了，氣泡就會一個個被擠出去；亂按反而會把空氣折進去。<br>右邊的「氣泡」清空後按「練好了」。', el: () => '#status', done: () => S('neri').bubbles === 0 },
+      { text: '氣泡揉乾淨了！按「練好了」。', el: () => act('done') },
+    ],
+    rokuro: [
+      { text: '<b>定心</b>：在轉動的土上<b>按住左鍵</b>不放，直到它不再晃動。', at: () => { const L = S('rokuro').layout(); return { x: L.cx, y: L.by - L.H0 * 0.15, r: L.R0 }; }, done: () => S('rokuro').phase !== 'center' },
+      { text: '<b>拉高</b>：在坯壁上按住左鍵<b>往上拖</b>，坯體會長高、壁變薄。<br>動作慢一點，太急會晃。', at: () => { const L = S('rokuro').layout(); return { x: L.cx + L.R0 * 0.7, y: L.by - L.H0 * 0.2, r: 50 }; }, done: () => S('rokuro').h >= 0.45 },
+      { text: '<b>塑形</b>：在某個高度<b>左右拖</b>，那一段就會往外推或往內收。<br>對準白色虛線，滿意了按「拉坯完成」。', el: () => '#status', done: () => S('rokuro').score() > 0.7 },
+    ],
+    yuyaku: [
+      { text: '<b>按住 <kbd>Space</kbd></b> 把器物浸進釉桶，<b>放開</b>就拿起來。浸的時間決定釉的厚度，看右上方的綠色區間。', el: () => act('dip'), done: () => S('yuyaku').phase === 'done' },
+    ],
+    kama: [
+      { text: '<b>按住 <kbd>Space</kbd></b> 添柴，窯溫就會上升；放開會慢慢降。<br>右邊是溫度曲線。<b>600°C 以前</b>要慢慢來：添一下、停一下。', el: () => act('bellows'), done: () => S('kama').maxT > 650 },
+      { text: '過了 600°C 就可以加快，升到<b>頂溫線</b>附近並保持住。看觀火孔的顏色：越接近白黃越熱。', el: () => '#status', done: () => S('kama').soak >= 3 },
+      { text: '保持到「頂溫保持」100%（青瓷還要按 <kbd>R</kbd> 關小煙道還原），然後按「停火・冷卻」。', el: () => act('done'), done: () => S('kama').phase !== 'fire' },
+    ],
     kezuri: [
       { text: '虛線是目標刀形。把滑鼠移到<b>鋼板下緣（刃口那一邊）</b>，按住左鍵左右來回拖曳，就會磨掉一點鋼。', at: () => { const L = S('kezuri').layout(); return { x: L.x0 + L.len * 0.6, y: L.y0 + L.hh, r: 70 }; }, done: () => S('kezuri').strokes >= 15 },
       { text: '沿著整條邊緣磨，左邊的刀莖（握柄的部分）也要磨細。右邊「多餘的鋼」越少越好，別磨進虛線裡。', el: () => '#status', done: () => S('kezuri').excess() < 0.05 },

@@ -45,6 +45,22 @@
       flow: ['sort', 'tsumi', 'fold', 'tsukuri', 'hizukuri', 'tsuchi', 'yaki', 'togi', 'mei', 'habaki', 'tsuba', 'tsuka', 'saya', 'shito', 'result'],
       material: 'tama', charcoal: 30, basePay: 1600, days: 6,
     },
+    // ---------- 陶藝 ----------
+    {
+      id: 'chawan', craft: 'pottery', name: '茶碗', region: '陶藝', enabled: true, unlockRep: 0, shape: 'chawan', clay: 'stone',
+      desc: '矮而寬的茶碗。練土、拉坯、施釉、窯燒，陶藝的入門。',
+      flow: ['neri', 'rokuro', 'yuyaku', 'kama', 'result'], material: 'clay', wood: 8, basePay: 180, days: 3,
+    },
+    {
+      id: 'kabin', craft: 'pottery', name: '花瓶', region: '陶藝', enabled: true, unlockRep: 25, shape: 'kabin', clay: 'stone',
+      desc: '高身、細頸的花瓶。拉得越高壁越薄，越容易塌。',
+      flow: ['neri', 'rokuro', 'yuyaku', 'kama', 'result'], material: 'clay', wood: 10, basePay: 380, days: 4,
+    },
+    {
+      id: 'seiji', craft: 'pottery', name: '青瓷碗', region: '陶藝', enabled: true, unlockRep: 50, shape: 'seiji', clay: 'porc', glaze: 'seiji',
+      desc: '用瓷土、上青瓷釉，燒到約 1280°C 並以還原燒呈現青色。',
+      flow: ['neri', 'rokuro', 'yuyaku', 'kama', 'result'], material: 'clay', wood: 14, basePay: 760, days: 4,
+    },
     { id: 'longsword', name: '歐洲長劍', region: '中世紀歐洲', enabled: false, desc: '雙刃直劍，十字護手、配重劍首。整體淬火後回火。' },
     { id: 'jian', name: '中國劍', region: '中國', enabled: false, desc: '雙刃直劍，夾鋼或包鋼，劍格、劍首與劍鞘講究。' },
     { id: 'dao', name: '中國刀（柳葉刀）', region: '中國', enabled: false, desc: '單刃微彎的佩刀，常見夾鋼構造。' },
@@ -134,10 +150,10 @@
       <h4>${b.name}</h4><div class="region">${b.region}</div><p>${b.desc}</p>${b.enabled ? (unlocked(b) ? '' : `<div class="soon">名聲 ${b.unlockRep} 解鎖</div>`) : '<div class="soon">尚未開放</div>'}</div>`;
     G.ui.card({
       kicker: '自由鍛造',
-      title: '這一次要鍛造什麼？',
+      title: '這一次要做什麼？',
       wide: true,
       body: `<div class="choices blades">${list.map(opt).join('')}</div>
-        <p class="dim">自由鍛造不花錢、不計名聲，用來練習。刀種隨工房的名聲解鎖。</p>`,
+        <p class="dim">自由練習不花錢、不計名聲。刀種與器物隨工房的名聲解鎖。</p>`,
       buttons: [{ label: '返回', onClick: () => G.goto('title') }],
       mount: (body) => body.querySelectorAll('.choice').forEach((el) => el.addEventListener('click', () => {
         const b = G.blade(el.dataset.id);

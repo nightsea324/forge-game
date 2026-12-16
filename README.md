@@ -14,7 +14,8 @@ python3 -m http.server 8765 --bind 127.0.0.1
 ## 玩法
 - **新手教學**：師傅示範日本刀（打刀）的全部工序，逐步引導。
 - **工房**：從小刀開始接訂單、採購材料、升級爐床與風箱、累積敲打熟練度；名聲越高，解鎖越難的刀種（小刀 → 短刀 → 詠春八斬刀 → 日本刀）。存檔在瀏覽器。
-- **自由鍛造**：已解鎖的刀種隨意練習，不花錢。
+- **自由練習**：已解鎖的刀種與器物隨意練習，不花錢。
+- **陶藝**：工房也接陶藝訂單（茶碗、花瓶、青瓷碗）：選土・練土、拉坯、乾燥・施釉、窯燒。
 
 完整的設計與版本規劃見 [DESIGN.md](DESIGN.md)，更新紀錄見 [CHANGELOG.md](CHANGELOG.md)（遊戲內點右下角版本號也能看）。
 
@@ -33,6 +34,8 @@ python3 -m http.server 8765 --bind 127.0.0.1
 - `src/stages-bench.js`：工作台工序、鑑定
 - `src/stages-koshirae.js`：刀裝（拵）工序與刀裝繪製（`G.Kosh`）
 - `src/stages-china.js`：夾鋼鍛接、回火、護手與雙刀配對（八斬刀）
+- `src/craft-pottery.js`：陶藝工序（練土、拉坯、施釉、窯燒）與器物繪製
+- `src/stages-grind.js`：研削塑形　`src/stages-test.js`：試刀　`src/staff.js`：弟子與機器
 - `src/career.js`：工房（存檔、訂單、採購、設備、熟練度、交貨結算）
 - `src/tutorial.js`：新手訓練步驟
 - `src/audio.js`：合成音效

@@ -28,6 +28,7 @@
 <script src="../src/staff.js"></script>
 <script src="../src/stages-grind.js"></script>
 <script src="../src/stages-test.js"></script>
+<script src="../src/craft-pottery.js"></script>
 <script src="../src/tutorial.js"></script>
 <script src="../src/main.js"></script>
 <script>
@@ -301,6 +302,51 @@ function run() {
       G.nextStage(); G.ui.closeCard(); C.quick('togi'); G.ui.closeCard();
       G.nextStage(); G.ui.closeCard(); C.quick('shito'); G.ui.closeCard(); G.nextStage();
       log('   快速完成的小刀 ' + G.STAGES.result.r.grade + ' ' + G.STAGES.result.r.total + '点');
+    });
+    step('陶藝：茶碗', () => {
+      const C = G.Career, d = C.data; d.inv.clay = 1; d.inv.wood = 30;
+      const o = { id: 6, client: 'chajin', blade: 'chawan', min: 40, req: null, pay: 200, deadline: 99 };
+      d.orders = [o]; C.accept(o);
+      if (G.stageId !== 'neri') throw new Error('stage ' + G.stageId);
+      G.ui.closeCard(); const n = G.STAGES.neri; n.chooseClay(); G.ui.closeCard(); G.S.pot.clay = 'stone'; G.S.pot.clayScore = 1; n.startWedge();
+      for (let i = 0; i < 80 && n.bubbles > 0; i++) { n.t = 1 / 0.9 * Math.ceil(n.t * 0.9 + 0.001) - 0.01; n.press(); }
+      n.finish(); G.ui.closeCard(); log('   練土 剩 ' + G.S.pot.bubbles + ' 個氣泡（推壓 ' + n.presses + ' 次）');
+      G.nextStage(); G.ui.closeCard();
+      const rk = G.STAGES.rokuro; G.input.down = true;
+      for (let i = 0; i < 200 && rk.phase === 'center'; i++) rk.update(0.05);
+      if (rk.phase !== 'shape') throw new Error('沒有定心');
+      const L = rk.layout();
+      for (let k = 0; k < 40 && rk.h < 0.55; k++) { rk.last = [L.cx + L.R0 * 0.7, L.by - 40]; rk.pointerMove(L.cx + L.R0 * 0.7, L.by - 52); }
+      for (let pass = 0; pass < 30; pass++) for (let i = 0; i < 22; i++) { const y = L.by - (i / 21) * rk.h * L.H0, x = L.cx + rk.target(i) * L.R0; rk.last = [x + 3, y]; rk.pointerMove(x, y); }
+      G.input.down = false; rk.finish(); G.ui.closeCard();
+      log('   拉坯 器形 ' + G.S.pot.throwScore.toFixed(2) + ' 高 ' + rk.h.toFixed(2) + ' 塌 ' + rk.collapses);
+      G.nextStage(); G.ui.closeCard();
+      const yu = G.STAGES.yuyaku; G.S.pot.dryScore = 1; G.S.pot.glaze = 'tenmoku'; G.S.pot.glazeScore = 1; yu.startDip();
+      G.input.uiHold.dip = true; for (let i = 0; i < 50; i++) yu.update(0.05); G.input.uiHold.dip = false; yu.update(0.05); G.ui.closeCard();
+      log('   施釉 ' + G.S.pot.glazeThick.toFixed(1) + ' 秒');
+      G.nextStage(); G.ui.closeCard();
+      const km = G.STAGES.kama; G.tut.stop();
+      // 慢慢升到 600，再加快到頂溫並保持
+      for (let i = 0; i < 4000 && km.phase === 'fire'; i++) {
+        const desired = km.T < 600 ? km.T + 200 : km.peak + 5;
+        G.input.uiHold.bellows = 120 + (km.f || 0) * 1240 < desired; km.update(0.05);
+        if (km.soak >= 6.2) km.stop();
+      }
+      G.input.uiHold.bellows = false;
+      for (let i = 0; i < 100 && km.phase !== 'done'; i++) km.update(0.05);
+      G.ui.closeCard();
+      const f = G.S.pot.fire; log('   窯燒 頂溫 ' + Math.round(km.maxT) + '°C 升溫過快 ' + km.fast.toFixed(1) + ' 生燒 ' + f.under + ' 裂 ' + f.crack + ' 爆 ' + f.burst);
+      G.nextStage();
+      const r = G.STAGES.result.r; log('   茶碗 ' + r.grade + ' ' + r.total + '点　錢 ' + d.money);
+      r.items.forEach((it) => log('     ' + it[0] + '：' + it[1] + ' → ' + Math.round(it[2] * 100)));
+    });
+    step('陶藝：青瓷要還原燒', () => {
+      G.newGame('seiji', { mode: 'free' }); G.ui.closeCard();
+      Object.assign(G.S.pot, { clay: 'porc', clayScore: 1, bubbles: 0, r: new Array(22).fill(0.7), h: 0.5, throwScore: 0.9, dryScore: 1, glaze: 'seiji', glazeScore: 1, glazeThick: 2.5, dipScore: 1 });
+      G.goto('kama'); G.ui.closeCard(); const km = G.STAGES.kama; G.tut.stop();
+      km.T = km.peak; km.maxT = km.peak; km.soak = 6; km.reduceTime = 0; km.stop(); for (let i = 0; i < 100 && km.phase !== 'done'; i++) km.update(0.05);
+      if (G.S.pot.fire.reduced) throw new Error('沒還原卻判定為還原');
+      G.ui.closeCard(); log('   沒有還原的青瓷 → ' + (G.S.pot.fire.reduced ? '青色' : '黃綠色（正確）'));
     });
     log('ALL PASSED');
   } catch (e) { log('FAILED'); }
