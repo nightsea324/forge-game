@@ -25,6 +25,7 @@
 <script src="../src/stages-koshirae.js"></script>
 <script src="../src/stages-china.js"></script>
 <script src="../src/career.js"></script>
+<script src="../src/staff.js"></script>
 <script src="../src/tutorial.js"></script>
 <script src="../src/main.js"></script>
 <script>
@@ -195,6 +196,50 @@ function run() {
       const r = G.STAGES.result.r;
       log('   八斬刀 ' + r.grade + ' ' + r.total + '点');
       r.items.forEach((it) => log('     ' + it[0] + '：' + it[1] + ' → ' + Math.round(it[2] * 100)));
+    });
+    step('工房：弟子代做與向鎚（短刀）', () => {
+      const C = G.Career, d = C.data;
+      d.money = 5000; d.rep = 30; d.apprentices = []; G.Staff.hire(); d.machines.grinder = true;
+      d.inv.tama_high = 1; d.inv.tama_low = 0; d.inv.tama_mid = 0; d.inv.charcoal = 50;
+      const o = { id: 2, client: 'samurai', blade: 'tanto', min: 40, req: 'nocrack', pay: 400, deadline: 99 };
+      d.orders = [o]; C.accept(o);
+      if (G.stageId !== 'sort' || !G.Staff.canDelegate('sort')) throw new Error('不能代做分選');
+      G.ui.closeCard(); G.Staff.delegate('sort'); G.ui.closeCard();
+      log('   弟子分選 sortScore=' + G.S.sortScore.toFixed(2));
+      G.nextStage(); G.ui.closeCard();
+      const t = G.STAGES.tsumi; t.answer(1); G.Staff.sakite = true;
+      t.toggleFire(); tick(); t.toggleFire();
+      let hits = 0; for (; hits < 40 && t.weld < 8; hits++) { t.piece.temp = 1300; t.strike(); }
+      log('   向鎚熔接：' + hits + ' 鎚完成 8 次熔接');
+      G.ui.closeCard(); G.nextStage(); G.ui.closeCard();
+      G.Staff.delegate('fold'); G.ui.closeCard();
+      log('   弟子折疊 ' + G.S.folds + ' 次，碳 ' + G.S.kawaCarbon.toFixed(2));
+      G.nextStage(); G.ui.closeCard(); G.STAGES.tsukuri.pick('kobuse'); G.ui.closeCard();
+      G.nextStage(); G.ui.closeCard(); shape(G.STAGES.hizukuri); G.ui.closeCard();
+      log('   向鎚塑形 hits=' + G.STAGES.hizukuri.hits + ' profile=' + G.S.profileScore.toFixed(2));
+      G.nextStage(); G.ui.closeCard(); const ts = G.STAGES.tsuchi; ts.preset('suguha'); ts.finish(); G.ui.closeCard();
+      G.nextStage(); G.ui.closeCard(); quench(); G.ui.closeCard();
+      G.nextStage(); G.ui.closeCard();
+      const tg = G.STAGES.togi; tg.pick(tg.stones[0]); tg.setActions(); if (!document.querySelector('[data-k="KeyM"]')) throw new Error('沒有砂輪按鈕');
+      tg.grinderOn = true; G.input.down = true; const g = tg.geom();
+      for (let i = 0; i < 60 && tg.active; i++) tg.pointerMove(g.x0 + g.len * 0.7, g.y0 + g.wid * 0.4, 200);
+      G.input.down = false; tg.grinderOn = false;
+      if (!G.S.machine) throw new Error('砂輪沒有標記機械工法');
+      G.S.machine = false; // 這把仍要給武士（不要求手工）
+      tg.next = tg.stones.length - 1; tg.active = tg.stones[tg.next]; tg.complete(); G.ui.closeCard();
+      G.nextStage(); G.ui.closeCard(); G.S.mei = '測試'; G.nextStage();
+      const r = G.STAGES.result.r;
+      log('   短刀 ' + r.grade + ' ' + r.total + '点　錢 ' + d.money + '　名聲 ' + d.rep + '　弟子熟練度 ' + d.apprentices[0].skill.toFixed(1));
+    });
+    step('空氣鎚', () => {
+      const d = G.Career.data; d.machines.airHammer = true; d.inv.bar = 1;
+      G.newGame('kogatana', { mode: 'career' }); G.ui.closeCard();
+      const st = G.STAGES.hizukuri, L = st.layout(), len0 = st.length();
+      G.input.mx = L.x0 + L.total * L.W * 0.5; G.input.keys.KeyH = true;
+      for (let i = 0; i < 60; i++) { st.piece.temp = 950; st.update(0.05); }
+      G.input.keys.KeyH = false;
+      if (!G.S.machine || st.length() <= len0) throw new Error('空氣鎚沒作用');
+      log('   空氣鎚 3 秒：長度 ' + (len0 / G.hizukuriTarget() * 100).toFixed(0) + '% → ' + (st.length() / G.hizukuriTarget() * 100).toFixed(0) + '%');
     });
     log('ALL PASSED');
   } catch (e) { log('FAILED'); }

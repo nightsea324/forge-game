@@ -5,7 +5,7 @@
 
   // ---------- 共用：火床與鋼的溫度模擬 ----------
   // 敲打熟練度 0..1：師傅示範時是滿的
-  G.hammerSkill = () => (G.S && G.S.mode === 'tutorial' ? 1 : G.Career ? G.Career.data.skills.hammer / 100 : 0.5);
+  G.hammerSkill = () => G.skill('hammer');
 
   const F = (G.Forge = {
     fire: 900, piece: null, night: 0,
@@ -61,6 +61,8 @@
     return [
       { label: '風箱送風（鞴）', keyLabel: 'Space', hold: 'bellows', sub: '按住' },
       { label: p && p.loc === 'fire' ? '取出到鐵砧（金床）' : '放入爐床（火床）', keyLabel: 'E', key: 'KeyE', onClick: () => G.stage.toggleFire() },
+      ...(G.Staff ? G.Staff.sakiteAction() : []),
+      ...(G.Staff ? G.Staff.airAction() : []),
       ...(G.S && G.S.mode === 'career' ? [{ label: '緊急補炭', keyLabel: 'C', key: 'KeyC', sub: `${G.Career.PRICE.charcoalRush} 文／袋`, onClick: () => G.Career.rushCharcoal() }] : []),
       ...(extra || []),
     ];
@@ -120,6 +122,7 @@
       k: {}, // 刀裝（拵）
     };
     G.learned.length = 0;
+    if (G.Staff) G.Staff.sakite = false;
     G.goto(blade.flow[0]);
   };
 
@@ -209,7 +212,9 @@
       }
       if (Math.random() < 0.3 * (1 - G.hammerSkill())) { ui.toast('敲偏了，這一鎚沒打在正中。（敲打熟練度越高越準）', 'warn', 1400); G.Career && G.Career.skillUp('hammer', 0.3); return; }
       this.weld++;
-      G.Career && G.Career.skillUp('hammer', 1);
+      G.Career && (G.Career.skillUp('hammer', 1), G.Career.skillUp('fire', 0.6));
+      const fw = G.Staff.follow(a.x, a.y + 10, p.temp);
+      if (!fw.miss && fw.power > 1 && this.weld < this.need && Math.random() < 0.6) this.weld++;
       p.temp -= 25;
       if (this.weld >= this.need) this.done();
     },
@@ -265,12 +270,23 @@
       ui.actions(
         forgeActions([
           { label: '稻草灰（藁灰）・泥漿（泥汁）', keyLabel: 'R', key: 'KeyR', disabled: p.coated, onClick: () => this.coat() },
-          { label: '折返', keyLabel: 'F', key: 'KeyF', disabled: !(p.loc === 'anvil' && p.len >= 1.4 && p.welded), primary: p.loc === 'anvil' && p.len >= 1.4 && p.welded, onClick: () => this.fold() },
+          { label: '折疊（折り返し）', keyLabel: 'F', key: 'KeyF', disabled: !(p.loc === 'anvil' && p.len >= 1.4 && p.welded), primary: p.loc === 'anvil' && p.len >= 1.4 && p.welded, onClick: () => this.fold() },
           { label: '同向折疊（一文字）', keyLabel: '1', key: 'Digit1', active: this.dir === '一文字', onClick: () => { this.dir = '一文字'; this.setActions(); } },
           { label: '交叉折疊（十文字）', keyLabel: '2', key: 'Digit2', active: this.dir === '十文字', onClick: () => { this.dir = '十文字'; this.setActions(); } },
           { label: '結束鍛打（鍛錬を終える）', disabled: S.folds < 5 || !p.welded, onClick: () => this.finish(), cls: 'end' },
         ])
       );
+    },
+    // 交給弟子折疊：次數 12～15，熟練度低時容易留下熔接不良
+    autoDo(sk) {
+      const S = G.S, n = 12 + ((Math.random() * 4) | 0);
+      for (let i = 0; i < n; i++) {
+        S.folds++; S.dirs.push('十文字');
+        S.kawaCarbon -= 0.045 + G.rand(-0.004, 0.006);
+        S.impurity *= 0.72;
+        if (Math.random() < 0.25 * (1 - sk)) S.flaws.weld += 0.03;
+      }
+      this.finish();
     },
     coat() {
       this.piece.coated = true;
@@ -318,9 +334,19 @@
         buttons: [{ label: G.nextLabel(), primary: true, onClick: () => G.nextStage() }],
       });
     },
+    airStrike() {
+      const p = this.piece, a = R.anvilPos();
+      if (p.loc !== 'anvil' || !p.welded) return;
+      impact(a.x + G.rand(-20, 20), a.y + 10, p.temp, 0.5);
+      if (p.temp < 850) { if (Math.random() < 0.15) { G.S.flaws.crack += 0.05; ui.toast('空氣鎚在冷鋼上猛敲——出現了細裂。', 'bad', 2000); } return; }
+      const before = p.len >= 1.4;
+      p.len += 0.045; p.temp -= 3;
+      if (!before && p.len >= 1.4) this.setActions();
+    },
     update(dt) {
       F.update(dt);
       hammer.update(dt);
+      G.Staff.airTick(dt, this);
       const p = this.piece, S = G.S;
       if (p.loc === 'fire' && p.temp > 1250) S.kawaCarbon -= 0.0015 * dt;
       if (p.loc === 'fire' && p.temp > 1390) {
@@ -366,7 +392,9 @@
         this.setActions();
         return;
       }
-      if (p.temp < 1000) { p.len += 0.03; } else p.len += 0.07;
+      const fw = G.Staff.follow(a.x, a.y + 10, p.temp);
+      p.len += (p.temp < 1000 ? 0.03 : 0.07) * fw.power;
+      G.Career && G.Career.skillUp('hammer', 0.3);
       p.temp -= 12;
       if (p.len >= 1.4 && p.len < 1.48) ui.toast('夠長了——用鏨子（鏨）切出切口，按 F 折返。', 'note', 1800);
       this.setActions();
@@ -445,8 +473,8 @@
       if (p.temp > 1150) S.kawaCarbon -= 0.004;
       const sk = G.hammerSkill();
       if (Math.random() < 0.4 * (1 - sk)) i = G.clamp(i + (Math.random() < 0.5 ? -1 : 1) * (Math.random() < 0.3 ? 2 : 1), 0, NSEG - 1); // 落點偏移
-      const k = (p.temp > 900 ? 0.9 : 0.94) - 0.03 * sk;
-      G.Career && G.Career.skillUp('hammer', 0.4);
+      let k = (p.temp > 900 ? 0.9 : 0.94) - 0.03 * sk;
+      if (!this._air) { G.Career && G.Career.skillUp('hammer', 0.4); const fw = G.Staff.follow(x, y + 10, p.temp); k = Math.pow(k, fw.power); }
       for (let j = -1; j <= 1; j++) {
         const n = i + j; if (n < 0 || n >= NSEG) continue;
         this.w[n] = Math.max(0.12, this.w[n] * (j === 0 ? k : 1 - (1 - k) * 0.4));
@@ -484,9 +512,20 @@
         buttons: [{ label: G.nextLabel(), primary: true, onClick: () => G.nextStage() }],
       });
     },
+    airStrike() {
+      if (this.piece.loc !== 'anvil') return;
+      const L = this.layout(), x = G.input.mx;
+      let acc = L.x0, idx = -1;
+      for (let i = 0; i < NSEG; i++) { const l = L.lens[i] * L.W; if (x >= acc && x < acc + l) { idx = i; break; } acc += l; }
+      if (idx < 0) return;
+      this._air = true;
+      this.strike(G.clamp(idx + ((Math.random() * 3) | 0) - 1, 0, NSEG - 1), x, L.y); // 空氣鎚落點粗
+      this._air = false;
+    },
     update(dt) {
       F.update(dt);
       hammer.update(dt);
+      G.Staff.airTick(dt, this);
       ui.heat(this.piece.temp);
       const len = this.length();
       ui.status([
@@ -601,10 +640,12 @@
       this.phase = 'quench';
       this.t = 0;
       const S = G.S, T = this.temps;
-      const soft = T.filter((t) => t < 730).length;
-      const hot = T.filter((t) => t > 880).length;
+      const fs = G.skill('fire'); // 看火熟練度：容許範圍更寬
+      const soft = T.filter((t) => t < 730 - fs * 25).length;
+      const hot = T.filter((t) => t > 880 + fs * 25).length;
       const max = Math.max(...T);
-      const crack = max > 960 || (hot >= 3 && Math.random() < 0.5) || (S.flaws.crack > 0.25 && Math.random() < 0.5);
+      const crack = max > 960 + fs * 30 || (hot >= 3 && Math.random() < 0.5 - fs * 0.3) || (S.flaws.crack > 0.25 && Math.random() < 0.5);
+      G.Career && G.Career.skillUp('fire', !crack && !soft && !hot ? 25 : 8);
       const hi = S.hamonInfo || { mean: 0.3 };
       S.quench = { temps: T.slice(), soft, hot, crack, max };
       // 反り：燒硬的比例越高越彎（約 1.0～2.6cm）

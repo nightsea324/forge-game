@@ -106,7 +106,11 @@
     el.style.display = 'flex';
     const c = G.heatColor(temp);
     const sw = c[3] > 0 ? `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})` : '#151210';
-    el.innerHTML = `<i style="background:${sw}"></i><span>${label || '鋼'}：${G.opts.assist ? G.heatName(temp) + `　約 ${Math.round(temp / 10) * 10}°C` : '（用眼睛看）'}</span>`;
+    // 沒開補助時，看火熟練度越高看得越準
+    const fs = G.skill ? G.skill('fire') : 0;
+    const txt = G.opts.assist ? G.heatName(temp) + `　約 ${Math.round(temp / 10) * 10}°C`
+      : fs >= 0.8 ? G.heatName(temp) + `　約 ${Math.round(temp / 50) * 50}°C` : fs >= 0.4 ? G.heatName(temp) : '（用眼睛看）';
+    el.innerHTML = `<i style="background:${sw}"></i><span>${label || '鋼'}：${txt}</span>`;
   };
 
   // ---------- 關卡管理 ----------
@@ -129,7 +133,10 @@
       kicker: '工序',
       title: G.stageTitle(id),
       body: `<p class="lead">${it.body}</p>${ui.knowHtml(it.know)}<p class="how">操作：${it.how}</p>`,
-      buttons: [{ label: '開始', primary: true, onClick: () => { then(); G.tutStart(id); } }],
+      buttons: [
+        { label: '開始', primary: true, onClick: () => { then(); G.tutStart(id); } },
+        ...(G.Staff && G.Staff.canDelegate(id) ? [{ label: `交給弟子${G.Staff.best().name}做（Lv ${Math.floor(G.Staff.best().skill / 20) + 1}）`, onClick: () => { then(); G.Staff.delegate(id); } }] : []),
+      ],
       wide: true,
     });
   };

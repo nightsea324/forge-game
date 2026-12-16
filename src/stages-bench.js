@@ -64,7 +64,8 @@
 
   G.STAGES.sort = {
     enter() {
-      const types = G.shuffle(['hi', 'hi', 'hi', 'hi', 'hi', 'lo', 'lo', 'lo', 'lo', 'slag', 'slag', 'slag']);
+      const nHi = { low: 4, mid: 5, high: 6 }[(G.S && G.S.grade) || 'mid'], nSlag = 8 - nHi;
+      const types = G.shuffle([...Array(nHi).fill('hi'), 'lo', 'lo', 'lo', 'lo', ...Array(nSlag).fill('slag')]);
       this.frags = types.map((t, i) => {
         const tex = fragTexture(t, 100 + i * 7 + ((Math.random() * 1000) | 0));
         return {
@@ -89,6 +90,14 @@
         { label: '剔除', keyLabel: '3', key: 'Digit3', disabled: !has, onClick: () => this.assign('out'), sub: '不用' },
         { label: '分選（選別）完成', id: 'done', primary: done, disabled: !done, onClick: () => this.finish() },
       ]);
+    },
+    // 交給弟子分選：熟練度越高分得越準
+    autoDo(sk) {
+      const right = { hi: 'kawa', lo: 'shin', slag: 'out' }, wrong = { hi: 'shin', lo: 'kawa', slag: 'kawa' };
+      this.frags.forEach((f) => (f.bin = Math.random() < 0.65 + 0.35 * sk ? right[f.type] : wrong[f.type]));
+      const n = (b) => this.frags.filter((f) => f.bin === b).length;
+      if (n('kawa') < 3 || n('shin') < 2) this.frags.forEach((f) => (f.bin = right[f.type]));
+      this.finish();
     },
     layout() {
       const { W, H } = R.size();
@@ -382,15 +391,25 @@
         return '板目';
       })();
     },
+    autoDo(sk) {
+      this.wrong = 0;
+      G.S.polishMistakes += Math.random() < 0.7 * (1 - sk) ? 1 : 0;
+      const last = this.stones[this.stones.length - 1];
+      this.next = this.stones.length - 1; this.active = last; this.progress = 1;
+      for (const key in TARGET[last.id]) this.state[key] = TARGET[last.id][key];
+      this.complete();
+    },
     setActions() {
-      ui.actions(this.rack.map((st) => {
+      const grind = G.Staff && G.Staff.machine('grinder') && this.active && this.active.coarse >= 0.5;
+      if (!grind) this.grinderOn = false;
+      ui.actions([...(grind ? [{ label: `電動砂輪：${this.grinderOn ? '開' : '關'}`, keyLabel: 'M', key: 'KeyM', active: this.grinderOn, onClick: () => { this.grinderOn = !this.grinderOn; this.setActions(); } }] : []), ...this.rack.map((st) => {
         const idx = this.stones.indexOf(st);
         return {
           label: st.name, sub: st.grit, cls: 'stone' + (idx < this.next ? ' used' : ''),
           active: this.active === st, disabled: idx < this.next,
           onClick: () => this.pick(st),
         };
-      }));
+      })]);
     },
     pick(st) {
       const idx = this.stones.indexOf(st);
@@ -399,6 +418,7 @@
         this.active = st; this.progress = 0;
         ui.toast(`<b>${st.name}</b>（${st.grit}）：${st.note}`, 'note', 4200);
         ui.objective(`用「${st.name}」研磨：在刀身上按住左鍵左右來回拖曳。`);
+        this.burnt = false;
       } else {
         G.S.polishMistakes++;
         this.wrong++;
@@ -406,7 +426,7 @@
         let msg = idx > this.next
           ? `「${st.name}」太細了。上一道的粗傷痕還在，細砥石磨不掉——會一直留在刀身上。`
           : `「${st.name}」比現在的砥石粗，會把剛研細的面又刮粗。`;
-        if (this.wrong >= 2) msg += `<br>（提示：下一顆是「${exp.name}」）`;
+        if (this.wrong >= (G.skill('polish') >= 0.5 ? 1 : 2)) msg += `<br>（提示：下一顆是「${exp.name}」）`;
         ui.toast(msg, 'bad', 4500);
       }
       this.setActions();
@@ -417,8 +437,13 @@
       if (!this.active || !G.input.down || !this.inBlade(x, y)) return;
       const { W } = R.size();
       const amt = Math.abs(dx);
-      this.progress += amt / (W * 2.4);
+      this.progress += (amt / (W * 2.4)) * (1 + G.skill('polish') * 0.8) * (this.grinderOn ? 4 : 1);
       if (Math.random() < 0.5) G.audio.scrape(amt, this.active.coarse);
+      if (this.grinderOn) {
+        G.S.machine = true;
+        this.gheat = (this.gheat || 0) + amt / (W * 0.9);
+        if (this.gheat > 1 && !this.burnt) { this.burnt = true; G.S.flaws.burn += 0.12; ui.toast('砂輪磨太久，刃口燒出了藍色——過熱讓那裡的回火變軟了。（磨一下停一下）', 'bad', 4000); }
+      }
       const T = TARGET[this.active.id], k = G.clamp(this.progress, 0, 1);
       for (const key in T) this.state[key] = G.lerp(this.from[key], T[key], k);
       if (this.progress >= 1) this.complete();
@@ -427,6 +452,7 @@
       const st = this.active;
       this.from = Object.assign({}, TARGET[st.id]);
       this.active = null; this.next++;
+      G.Career && G.Career.skillUp('polish', this.grinderOn ? 1 : 5);
       if (st.id === 'uchigumori') ui.toast('刃紋（刃文）開始泛白浮現了。', 'good', 2500);
       if (st.id === 'hazuya') ui.toast(`鋼面紋理（地肌）出現了——是「${G.t(G.S.hada)}」。`, 'good', 3000);
       if (this.next >= this.stones.length) {
@@ -439,8 +465,10 @@
       } else ui.objective('選下一顆砥石。');
       this.setActions();
     },
-    update() {
+    update(dt) {
+      this.gheat = Math.max(0, (this.gheat || 0) - (dt || 0) * 0.5);
       ui.status([
+        this.grinderOn ? Object.assign(['砂輪溫度', '▮'.repeat(Math.round(Math.min(1, this.gheat) * 10)) || '—'], { warn: this.gheat > 0.7 }) : null,
         ['目前砥石', this.active ? this.active.name : '—'],
         ['進度', this.active ? `${Math.round(this.progress * 100)}%` : '—'],
         ['已完成', `${this.next} / ${this.stones.length}`],
@@ -578,6 +606,7 @@
       }
       const wsum = items.reduce((a, it) => a + it[3], 0);
       let total = Math.round(items.reduce((a, it) => a + G.clamp(it[2], 0, 1) * it[3], 0) / wsum * 100);
+      if (S.machine) { total = Math.min(total, 85); items.push(['工法', '現代工法（使用機器）：最高 85 分', 0.85, 0]); }
       let grade;
       if (q.crack) { total = Math.min(total, 30); grade = '失敗之作——淬火裂紋'; }
       else if (total >= 90) grade = '名刀';

@@ -18,19 +18,24 @@
     { id: 'cook', name: '料理人', blades: ['kogatana', 'tanto'], want: '要鋒利：淬火要均勻，不能有沒燒硬的地方。', min: 55, payK: 1.1, req: 'quench' },
     { id: 'kungfu', name: '武館師傅', blades: ['baat'], want: '兩把一定要配得一樣，左右手才同步。', min: 55, payK: 1.1, req: 'pair' },
     { id: 'samurai', name: '武士', blades: ['tanto', 'katana'], want: '絕對不能有裂紋。', min: 60, payK: 1.2, req: 'nocrack' },
-    { id: 'collector', name: '收藏家', blades: ['tanto', 'baat', 'katana'], want: '只收高品質的作品。', min: 78, payK: 1.6 },
+    { id: 'collector', name: '收藏家', blades: ['tanto', 'baat', 'katana'], want: '只收高品質、完全手工的作品。', min: 78, payK: 1.6, req: 'hand' },
   ];
-  const REQ_TEXT = { quench: '淬火均勻', pair: '雙刀配對', nocrack: '無裂紋' };
+  const REQ_TEXT = { quench: '淬火均勻', pair: '雙刀配對', nocrack: '無裂紋', hand: '完全手工（不用機器）' };
 
   function fresh() {
     return {
       v: 1, day: 1, money: 300, rep: 0, tutorialDone: false, forge: 1, bellows: 1,
-      skills: { hammer: 10 }, inv: { charcoal: 20, bar: 1, tama_low: 0, tama_mid: 0, tama_high: 0, jia: 0 },
+      skills: { hammer: 10, fire: 10, polish: 10 }, inv: { charcoal: 20, bar: 1, tama_low: 0, tama_mid: 0, tama_high: 0, jia: 0 },
       orders: [], active: null, seenTut: {}, made: 0, history: [],
+      apprentices: [], machines: { airHammer: false, grinder: false },
     };
   }
   C.load = function () {
-    try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.v === 1) { C.data = Object.assign(fresh(), d); return true; } } catch (e) { /* 沒有存檔 */ }
+    try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.v === 1) {
+      const f = fresh(); C.data = Object.assign(f, d);
+      ['skills', 'inv', 'machines'].forEach((k) => (C.data[k] = Object.assign(fresh()[k], d[k])));
+      return true;
+    } } catch (e) { /* 沒有存檔 */ }
     C.data = fresh(); return false;
   };
   C.save = function () { try { localStorage.setItem(KEY, JSON.stringify(C.data)); } catch (e) { /* 無法存檔時忽略 */ } };
@@ -43,12 +48,19 @@
     if (!G.S || G.S.mode === 'tutorial') return { maxT: 1480, wob: 10 };
     return { maxT: [0, 1300, 1400, 1480][C.data.forge], wob: [0, 90, 45, 15][C.data.bellows] };
   };
+  C.SKILL = {
+    hammer: { name: '敲打', up: '落點更準、每一鎚更有效、熔接更不會失手。' },
+    fire: { name: '看火', up: '不開補助也看得出火色，淬火更不容易裂、更容易燒硬。' },
+    polish: { name: '研磨', up: '研磨更快，選錯砥石時更早想起正確的順序。' },
+  };
   C.skillUp = function (k, amt) {
     if (!G.S || G.S.mode === 'tutorial') return;
     const before = Math.floor(C.data.skills[k] / 20);
     C.data.skills[k] = Math.min(100, C.data.skills[k] + amt * 0.12);
-    if (Math.floor(C.data.skills[k] / 20) > before) ui.toast(`敲打熟練度提升到 <b>Lv ${C.level(k)}</b>：落點更準、每一鎚更有效。`, 'good', 3000);
+    if (Math.floor(C.data.skills[k] / 20) > before) ui.toast(`${C.SKILL[k].name}熟練度提升到 <b>Lv ${C.level(k)}</b>：${C.SKILL[k].up}`, 'good', 3500);
   };
+  // 熟練度 0..1：師傅示範時是滿的；自由鍛造也用工房的熟練度
+  G.skill = (k) => (G.S && G.S.mode === 'tutorial' ? 1 : C.data.skills[k] / 100);
   C.level = (k) => Math.floor(C.data.skills[k] / 20) + 1;
   C.unlocked = (b) => b.enabled && C.data.rep >= (b.unlockRep || 0);
 
@@ -129,6 +141,7 @@
     if (o.req === 'nocrack') reqOk = !crack;
     if (o.req === 'quench') reqOk = !!S.quench && !S.quench.soft && !crack;
     if (o.req === 'pair') reqOk = !!S.pair && S.pair.dw <= 6 && S.pair.db <= 0.3;
+    if (o.req === 'hand') reqOk = !S.machine;
     const late = d.day > o.deadline;
     if (crack) {
       pay = 20; rep = -2;
@@ -145,6 +158,7 @@
     const before = G.BLADES.filter((x) => C.unlocked(x)).map((x) => x.id);
     d.money += pay; d.rep = Math.max(0, d.rep + rep);
     lines.push(`<p>名聲 ${rep >= 0 ? '+' : ''}${rep}（現在 ${d.rep}）</p>`);
+    lines.push(G.Staff.payWages(b.days));
     G.BLADES.filter((x) => C.unlocked(x) && !before.includes(x.id)).forEach((x) => lines.push(`<p class="good">🔓 名聲達到 ${x.unlockRep}，可以接「${x.name}」的訂單了！</p>`));
     d.history.unshift({ day: d.day, blade: b.id, score: r.total, grade: r.grade, pay, client: o.client, mei: S.mei || '' });
     d.history = d.history.slice(0, 30);
@@ -175,8 +189,8 @@
       const tab = (id, name) => `<a class="hub-tab${this.tab === id ? ' on' : ''}" data-tab="${id}">${name}</a>`;
       let body = `<div class="hub-stats">
           <span>第 <b>${d.day}</b> 天</span><span>💰 <b>${d.money}</b> 文</span><span>名聲 <b>${d.rep}</b></span>
-          <span>敲打 Lv <b>${C.level('hammer')}</b></span><span>🔥 ${FORGE_NAME[d.forge]}・${BELLOWS_NAME[d.bellows]}</span><span>木炭 <b>${Math.floor(d.inv.charcoal)}</b> 袋</span>
-        </div><div class="hub-tabs">${tab('orders', '訂單')}${tab('shop', '採購')}${tab('upgrade', '設備')}${tab('log', '紀錄')}</div><div class="hub-body">`;
+          <span>敲打 Lv <b>${C.level('hammer')}</b>・看火 Lv <b>${C.level('fire')}</b>・研磨 Lv <b>${C.level('polish')}</b></span><span>弟子 <b>${d.apprentices.length}</b></span><span>🔥 ${FORGE_NAME[d.forge]}・${BELLOWS_NAME[d.bellows]}</span><span>木炭 <b>${Math.floor(d.inv.charcoal)}</b> 袋</span>
+        </div><div class="hub-tabs">${tab('orders', '訂單')}${tab('shop', '採購')}${tab('upgrade', '設備')}${tab('staff', '人手')}${tab('log', '紀錄')}</div><div class="hub-body">`;
       if (this.tab === 'orders') {
         body += d.orders.map((o, i) => {
           const b = G.blade(o.blade), cl = client(o.client), ok = C.materialOk(b);
@@ -200,7 +214,13 @@
           return `<div class="hub-row"><div><h4>${cur} → ${nxt.name}</h4><p>${nxt.desc}</p></div>
             <div class="hub-right"><b>${nxt.cost} 文</b><button class="btn" data-up="${k}" ${d.money < nxt.cost ? 'disabled' : ''}>升級</button></div></div>`;
         }).join('');
-        body += `<p class="dim">敲打熟練度 ${Math.floor(d.skills.hammer)} / 100（Lv ${C.level('hammer')}）：每一次有效的敲打都會累積。越熟練，落點越準、每一鎚效果越好、熔接越不會失手。</p>`;
+        body += Object.entries(G.Staff.MACHINES).map(([k, m]) => d.machines[k]
+          ? `<div class="hub-row"><div><h4>${m.name}（已購置）</h4><p class="dim">${m.desc}</p></div></div>`
+          : `<div class="hub-row"><div><h4>${m.name}</h4><p>${m.desc}</p></div><div class="hub-right"><b>${m.cost} 文</b><button class="btn" data-machine="${k}" ${d.money < m.cost ? 'disabled' : ''}>購置</button></div></div>`).join('');
+        body += Object.entries(C.SKILL).map(([k, sk]) => `<p class="dim">${sk.name}熟練度 ${Math.floor(d.skills[k])} / 100（Lv ${C.level(k)}）：${sk.up}</p>`).join('');
+      } else if (this.tab === 'staff') {
+        body += d.apprentices.map((a) => `<div class="hub-row"><div><h4>弟子　${a.name}</h4><p class="dim">熟練度 ${Math.floor(a.skill)} / 100（Lv ${Math.floor(a.skill / 20) + 1}）・第 ${a.day} 天入門・每天工錢 ${G.Staff.WAGE} 文</p></div></div>`).join('');
+        if (d.apprentices.length < G.Staff.MAX) body += `<div class="hub-row"><div><h4>收弟子</h4><p>弟子可以幫你<b>向鎚</b>（你指點落點、他揮大鎚，打長和塑形快很多），也可以代做<b>分選鋼片、折疊鍛打、研磨</b>。做越多越熟練。塗土和淬火是刀匠的命脈，只能親手做。</p></div><div class="hub-right"><b>${G.Staff.HIRE} 文</b><button class="btn" data-hire="1" ${d.money < G.Staff.HIRE ? 'disabled' : ''}>收弟子</button></div></div>`;
       } else {
         body += d.history.length ? `<table class="score">${d.history.map((h) => `<tr><td>第 ${h.day} 天</td><td>${G.blade(h.blade).name}${h.mei ? `「${h.mei}」` : ''}</td><td>${h.grade}</td><td>${h.score}</td><td>${h.pay} 文</td></tr>`).join('')}</table>` : '<p class="dim">還沒有交過刀。</p>';
       }
@@ -208,7 +228,7 @@
       ui.card({
         kicker: '我的工房', title: '鍛冶場', wide: true, body,
         buttons: [
-          { label: '休息一天（換一批訂單）', keep: true, onClick: () => { d.day++; C.genOrders(); C.save(); this.show(); } },
+          { label: '休息一天（換一批訂單）', keep: true, onClick: () => { d.day++; const w = G.Staff.payWages(1); C.genOrders(); C.save(); this.show(); if (w) ui.toast(w.replace(/<[^>]+>/g, ''), 'note', 2500); } },
           { label: '自由鍛造（練習）', onClick: () => G.chooseBlade() },
           { label: '回標題', onClick: () => G.goto('title') },
         ],
@@ -219,6 +239,13 @@
             const k = el.dataset.buy, n = k === 'charcoal' ? 10 : 1, price = C.PRICE[k] * n;
             if (d.money < price) return;
             d.money -= price; d.inv[k] += n; C.save(); G.audio.ui(); this.show();
+          }));
+          b.querySelectorAll('[data-hire]').forEach((el) => (el.onclick = () => { G.Staff.hire(); this.show(); }));
+          b.querySelectorAll('[data-machine]').forEach((el) => (el.onclick = () => {
+            const k = el.dataset.machine, m = G.Staff.MACHINES[k];
+            if (d.money < m.cost) return;
+            d.money -= m.cost; d.machines[k] = true; C.save(); G.audio.strike(0.2);
+            ui.toast(`購置了<b>${m.name}</b>。`, 'good', 2500); this.show();
           }));
           b.querySelectorAll('[data-up]').forEach((el) => (el.onclick = () => {
             const k = el.dataset.up, nxt = C.UPGRADE[k][d[k]];
@@ -238,7 +265,7 @@
   C.hud = function () {
     const el = document.getElementById('career-bar'); if (!el) return;
     const on = G.S && G.S.mode === 'career';
-    const s = on ? `💰 ${C.data.money} 文　木炭 ${Math.ceil(C.data.inv.charcoal)} 袋　敲打 Lv ${C.level('hammer')}${G.S.order ? `　訂單：${client(G.S.order.client).name}（${G.S.order.min} 分以上）` : ''}` : G.S && G.S.mode === 'tutorial' ? '師傅的工房（新手教學）' : '';
+    const s = on ? `💰 ${C.data.money} 文　木炭 ${Math.ceil(C.data.inv.charcoal)} 袋　敲打 Lv ${C.level('hammer')}・看火 Lv ${C.level('fire')}${G.S.order ? `　訂單：${client(G.S.order.client).name}（${G.S.order.min} 分以上）` : ''}` : G.S && G.S.mode === 'tutorial' ? '師傅的工房（新手教學）' : '';
     if (s !== last) { last = s; el.textContent = s; el.style.display = s ? '' : 'none'; }
   };
 })(window.G);
