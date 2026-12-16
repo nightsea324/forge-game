@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>自動通關測試</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<!-- 開發用：以程式直接呼叫各工序的邏輯，從頭跑到鑑定，檢查有沒有執行期錯誤 -->
+<canvas id="view"></canvas>
+<div id="hud"><div id="topbar"><div id="stage-title"></div><div id="objective"></div></div>
+<div id="tools"><button id="btn-notebook"></button><button id="btn-tut"></button><button id="btn-assist"></button><button id="btn-sound"></button></div>
+<div id="heat"></div><div id="status"></div><div id="toasts"></div><div id="actions"></div></div>
+<div id="modal" class="hidden"></div><div id="notebook" class="hidden"></div>
+<pre id="log" style="position:fixed;inset:0;z-index:100;background:#000;color:#cfc;margin:0;padding:16px;font-size:13px;overflow:auto"></pre>
+<script src="../src/util.js"></script>
+<script src="../src/audio.js"></script>
+<script src="../data/knowledge.js"></script>
+<script src="../data/blades.js"></script>
+<script src="../src/render.js"></script>
+<script src="../src/blade.js"></script>
+<script src="../src/stages-forge.js"></script>
+<script src="../src/stages-bench.js"></script>
+<script src="../src/stages-koshirae.js"></script>
+<script src="../src/tutorial.js"></script>
+<script src="../src/main.js"></script>
+<script>
+window.addEventListener('load', () => setTimeout(run, 50));
+const log = (m) => (document.getElementById('log').textContent += m + '\n');
+function tick(n) {
+  const ctx = document.getElementById('view').getContext('2d');
+  for (let i = 0; i < (n || 3); i++) { G.stage.update && G.stage.update(0.05, i * 0.05); G.stage.render(ctx, i * 0.05, 0.05); G.tut.update(); }
+}
+function step(name, fn) {
+  try { fn(); G.ui.closeCard(); tick(); log('✓ ' + name); }
+  catch (e) { log('✗ ' + name + '：' + e.message + '\n' + e.stack); throw e; }
+}
+function run() {
+  try {
+    step('newGame / 選鋼', () => {
+      G.newGame(); G.ui.closeCard(); G.tut.run('sort'); tick();
+      const st = G.STAGES.sort, right = { hi: 'kawa', lo: 'shin', slag: 'out' };
+      st.sel = 0; st.tap();
+      st.frags.forEach((f, i) => { st.sel = i; st.assign(right[f.type]); });
+      st.finish();
+      if (G.S.sortScore !== 1) throw new Error('sortScore ' + G.S.sortScore);
+    });
+    step('堆疊熔接', () => {
+      G.goto('tsumi'); G.ui.closeCard();
+      const st = G.STAGES.tsumi; st.answer(1);
+      st.toggleFire(); tick(); st.toggleFire();
+      for (let i = 0; i < 8; i++) { st.piece.temp = 1300; st.strike(); }
+      if (st.weld < 8) throw new Error('weld ' + st.weld);
+    });
+    step('折疊鍛打 ×13', () => {
+      G.goto('fold'); G.ui.closeCard();
+      const st = G.STAGES.fold;
+      for (let k = 0; k < 13; k++) {
+        st.piece.len = 1.5; st.piece.temp = 1100; st.fold(); st.coat();
+        st.toggleFire(); st.piece.temp = 1300; st.toggleFire();
+        for (let i = 0; i < 3; i++) { st.piece.temp = 1300; st.strike(); }
+        tick(1);
+      }
+      st.finish();
+      log('   folds=' + G.S.folds + ' carbon=' + G.S.kawaCarbon.toFixed(2) + ' impurity=' + G.S.impurity.toFixed(3));
+    });
+    step('鋼材組合', () => { G.goto('tsukuri'); G.ui.closeCard(); G.STAGES.tsukuri.pick('kobuse'); });
+    step('熱鍛塑形', () => {
+      G.goto('hizukuri'); G.ui.closeCard();
+      const st = G.STAGES.hizukuri;
+      for (let n = 0; n < 400 && st.length() < 0.6; n++) {
+        // 找出比目標寬最多的段來敲
+        const L = st.layout(); let acc = 0, best = 0, bi = 0;
+        for (let i = 0; i < 36; i++) { const u = (acc + L.lens[i] / 2) / 0.6; const d = st.w[i] - G.Blade.widthAt(Math.min(u, 1)) * 0.62; if (d > best) { best = d; bi = i; } acc += L.lens[i]; }
+        st.piece.temp = 950; st.strike(bi, 0, 0);
+      }
+      st.cutTip(); st.finish();
+      log('   profileScore=' + G.S.profileScore.toFixed(2) + ' hits=' + st.hits);
+    });
+    step('塗土', () => { G.goto('tsuchi'); G.ui.closeCard(); const st = G.STAGES.tsuchi; st.preset('gunome'); st.paint(innerWidth * 0.5, innerHeight * 0.4, false); st.finish(); log('   hamon=' + G.S.hamonInfo.type); });
+    step('淬火', () => {
+      G.goto('yaki'); G.ui.closeCard();
+      const st = G.STAGES.yaki; st.pointerMove(innerWidth * 0.9); tick();
+      st.temps.fill(790); st.quench();
+      for (let i = 0; i < 140; i++) { st.update(0.05); }
+      tick();
+      log('   sori=' + G.S.sori.toFixed(2) + ' crack=' + G.S.quench.crack);
+    });
+    step('研磨', () => {
+      G.goto('togi'); G.ui.closeCard();
+      const st = G.STAGES.togi, g = st.geom();
+      st.pick(G.STONES[3]); // 故意選錯一次
+      G.STONES.forEach((s) => { st.pick(s); G.input.down = true; for (let i = 0; i < 40 && st.active; i++) st.pointerMove(g.x0 + g.len * 0.6, g.y0 + g.wid * 0.4, 200); });
+      G.input.down = false;
+      if (st.next !== G.STONES.length) throw new Error('togi next ' + st.next);
+    });
+    step('選刀種', () => {
+      if (G.S.flow.join() !== G.blade('katana').flow.join()) throw new Error('flow');
+      G.chooseBlade(); const locked = document.querySelectorAll('.blade-choice.locked').length; G.ui.closeCard();
+      if (locked < 1) throw new Error('locked blades ' + locked);
+    });
+    step('刻銘', () => { G.goto('mei'); G.ui.closeCard(); G.S.mei = '測試'; });
+    step('刀鎺', () => {
+      G.goto('habaki'); G.ui.closeCard();
+      const st = G.STAGES.habaki; st.pickMat('iron'); G.ui.closeCard(); st.startFit(); tick();
+      for (let i = 0; i < 40 && st.fit < 0.6; i++) st.adjust(1);
+      while (st.fit > 0.75) st.adjust(-1);
+      st.test(); st.finish();
+      log('   fit=' + G.S.k.habakiFit.toFixed(2) + ' score=' + G.S.k.habakiScore.toFixed(2));
+    });
+    step('刀鐔', () => {
+      G.goto('tsuba'); G.ui.closeCard();
+      const st = G.STAGES.tsuba; st.pickMat('iron'); G.ui.closeCard(); G.S.k.tsubaShape = 'mokko'; st.startBalance(); tick();
+      while (st.bp() > 13.5) st.thick(0.5);
+      tick(5); st.finish();
+      log('   balance=' + G.S.k.balance.toFixed(1) + ' thick=' + G.S.k.tsubaThick + ' score=' + G.S.k.tsubaScore.toFixed(2));
+    });
+    step('刀柄', () => {
+      G.goto('tsuka'); G.ui.closeCard();
+      const st = G.STAGES.tsuka; st.startMaki(); tick();
+      for (let i = 0; i < 10; i++) { // 等到指針進入綠區再收緊
+        for (let n = 0; n < 400 && Math.abs(st.tension() - 0.7) > 0.04; n++) st.t += 0.005;
+        st.pull();
+      }
+      if (st.phase !== 'order') throw new Error('phase ' + st.phase);
+      st.place('tsuba'); // 故意錯一次
+      ['habaki', 'seppa', 'tsuba', 'seppa', 'tsuka'].forEach((p) => st.place(p));
+      G.ui.closeCard(); st.startPeg(); tick();
+      for (let n = 0; n < 2000 && Math.abs(st.pegOff()) > 0.05; n++) st.t += 0.003;
+      st.peg(); G.ui.closeCard();
+      if (!G.S.k.mekugiDone) throw new Error('mekugi');
+      log('   maki=' + G.S.k.makiScore.toFixed(2) + ' assembly=' + G.S.k.assemblyScore.toFixed(2) + ' orderMistakes=' + G.S.k.orderMistakes);
+    });
+    step('鑑定', () => {
+      G.goto('result');
+      const r = G.STAGES.result.score();
+      log('   ' + r.grade + ' ' + r.total + '点');
+      r.items.forEach((it) => log('     ' + it[0] + '：' + it[1] + ' → ' + Math.round(it[2] * 100)));
+    });
+    log('ALL PASSED');
+  } catch (e) { log('FAILED'); }
+}
+</script>
+</body>
+</html>

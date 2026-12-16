@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鍛刀 — 日本刀を鍛える</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud">
+  <div id="topbar">
+    <div id="stage-title"></div>
+    <div id="objective"></div>
+  </div>
+  <div id="tools">
+    <button id="btn-notebook">鍛冶筆記（鍛冶帳） <kbd>Tab</kbd></button>
+    <button id="btn-tut">教學：開</button>
+    <button id="btn-assist">看火色補助：開</button>
+    <button id="btn-sound">音：開</button>
+  </div>
+  <div id="heat"></div>
+  <div id="status"></div>
+  <div id="toasts"></div>
+  <div id="actions"></div>
+</div>
+
+<div id="modal" class="hidden"></div>
+<div id="notebook" class="hidden"></div>
+
+<script>
+  // 發生錯誤時直接顯示在畫面上，方便回報
+  window.addEventListener('error', function (e) {
+    var d = document.getElementById('err') || document.body.appendChild(Object.assign(document.createElement('pre'), { id: 'err' }));
+    d.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:99;color:#f88;background:#000c;padding:8px;font-size:12px;max-width:90vw;white-space:pre-wrap';
+    d.textContent += (e.message + ' @ ' + (e.filename || '').split('/').pop() + ':' + e.lineno) + '\n';
+  });
+</script>
+<script src="src/util.js"></script>
+<script src="src/audio.js"></script>
+<script src="data/knowledge.js"></script>
+<script src="data/blades.js"></script>
+<script src="src/render.js"></script>
+<script src="src/blade.js"></script>
+<script src="src/stages-forge.js"></script>
+<script src="src/stages-bench.js"></script>
+<script src="src/stages-koshirae.js"></script>
+<script src="src/tutorial.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>

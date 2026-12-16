@@ -1,0 +1,627 @@
+// 在鍛冶場（火床＋金床）進行的工序
+(function (G) {
+  const R = G.R, ui = G.ui;
+  G.STAGES = G.STAGES || {};
+
+  // ---------- 共用：火床與鋼的溫度模擬 ----------
+  const F = (G.Forge = {
+    fire: 900, piece: null, night: 0,
+    reset(piece) { this.fire = 920; this.piece = piece; },
+    update(dt) {
+      const bel = G.holding('bellows', 'Space');
+      this.bellows = bel;
+      G.audio.setBellows(bel);
+      this.fire = G.approach(this.fire, bel ? 1480 : 860, bel ? 0.5 : 0.16, dt);
+      G.audio.setFire(G.clamp((this.fire - 800) / 600, 0, 1));
+      const p = this.piece;
+      if (p && !p.noSim) {
+        if (p.loc === 'fire') p.temp = G.approach(p.temp, this.fire, 0.42, dt);
+        else p.temp = G.approach(p.temp, 25, 0.085, dt);
+      }
+      R.cam.tx = p && p.loc === 'fire' ? -1 : 0;
+    },
+    env() { return { fire: this.fire, bellows: this.bellows, night: this.night }; },
+  });
+
+  // 鎚的揮擊動畫
+  const hammer = (G.hammer = {
+    t: -1, tx: 0, ty: 0, cb: null,
+    swing(tx, ty, cb) { if (this.t >= 0) return false; this.t = 0; this.tx = tx; this.ty = ty; this.cb = cb; return true; },
+    update(dt) {
+      if (this.t < 0) return;
+      const before = this.t;
+      this.t += dt;
+      if (before < 0.11 && this.t >= 0.11 && this.cb) { const c = this.cb; this.cb = null; c(); }
+      if (this.t > 0.32) this.t = -1;
+    },
+    value() { if (this.t < 0) return 0; return this.t < 0.11 ? (this.t / 0.11) ** 2 : 1 - (this.t - 0.11) / 0.21; },
+  });
+
+  // 敲擊的通用效果
+  function impact(x, y, temp, power) {
+    R.cam.shake = 0.35 * (power || 1);
+    G.audio.strike(G.clamp((temp - 600) / 800, 0, 1));
+    if (temp > 700) R.spark(x, y, 10 + ((temp - 700) / 30) | 0, temp, 'up');
+  }
+
+  // 共用的鍛冶場操作按鈕
+  function forgeActions(extra) {
+    const p = F.piece;
+    return [
+      { label: '風箱送風（鞴）', keyLabel: 'Space', hold: 'bellows', sub: '按住' },
+      { label: p && p.loc === 'fire' ? '取出到鐵砧（金床）' : '放入爐床（火床）', keyLabel: 'E', key: 'KeyE', onClick: () => G.stage.toggleFire() },
+      ...(extra || []),
+    ];
+  }
+
+  function renderForgeScene(ctx, time, drawPiece) {
+    const env = F.env();
+    R.drawForge(ctx, env, time);
+    const lights = drawPiece(ctx) || [];
+    R.drawLighting(ctx, env, lights, time);
+  }
+
+  // =====================================================
+  // 標題
+  // =====================================================
+  G.STAGES.title = {
+    enter() {
+      F.reset(null); F.night = 0;
+      ui.title('鍛刀', '');
+      ui.actions([]);
+      ui.card({
+        kicker: '鍛刀',
+        title: '鍛刀　—　從玉鋼到一振名刀',
+        body: `<p class="lead">你是一名見習刀匠。從挑選砂鐵精鋼（玉鋼）開始，經過堆疊熔接（積み沸かし）、折疊鍛打（折り返し鍛錬）、鋼材組合（造り込み）、熱鍛塑形（火造り）、塗土（土置き）、淬火（焼き入れ），最後交給研磨師（研師）研磨。</p>
+          <p>每一道工序背後都有它的道理。鍛冶場很暗：溫度不顯示數字，要靠<b>鋼的顏色</b>判斷（右上角可以開關「看火色（色見）補助」）。學到的知識會記在<b>鍛冶筆記（鍛冶帳）</b>（Tab 鍵）裡。</p>
+          <p class="dim">建議戴耳機。第一次點擊後會開始播放聲音。</p>`,
+        buttons: [{ label: '拜師入門', primary: true, onClick: () => G.chooseBlade() }],
+        wide: true,
+      });
+    },
+    update(dt) { F.update(dt); },
+    render(ctx, time) { renderForgeScene(ctx, time, () => []); },
+  };
+
+  G.newGame = function (bladeId) {
+    const blade = G.blade(bladeId || 'katana');
+    G.S = {
+      blade: blade.id, flow: blade.flow,
+      kawaCarbon: 1.25, shinCarbon: 0.5, impurity: 0.3, sortScore: 0,
+      folds: 0, dirs: [], flaws: { weld: 0, crack: 0, oxide: 0, burn: 0 },
+      construction: null, profileScore: 0, hamon: null, hamonInfo: null,
+      quench: null, sori: 1.5, polishMistakes: 0, mei: '',
+      k: {}, // 刀裝（拵）
+    };
+    G.learned.length = 0;
+    G.goto(blade.flow[0]);
+  };
+
+  // =====================================================
+  // 積み沸かし
+  // =====================================================
+  G.STAGES.tsumi = {
+    enter() {
+      F.night = 0;
+      this.piece = { temp: 25, loc: 'anvil', len: 0.7, coated: false };
+      this.weld = 0;
+      this.burnWarned = false;
+      F.reset(this.piece);
+      ui.title('第二道工序　堆疊熔接（積み沸かし）', '');
+      G.intro('tsumi', () => this.quiz());
+      this.setActions();
+    },
+    quiz() {
+      ui.card({
+        kicker: '堆疊熔接（積み沸かし）',
+        title: '砂鐵精鋼（玉鋼）片已經堆在托板（テコ台）上了。放進爐床（火床）之前，要怎麼處理？',
+        body: '<p class="dim">提示：鋼要加熱到約 1300°C 的熔接溫度（沸く），而高溫下的鋼會一直接觸空氣。</p>',
+        buttons: [
+          { label: 'A　不做處理，直接放進爐床（火床）', onClick: () => this.answer(0) },
+          { label: 'B　用濡和紙包好，淋泥漿（泥汁）、撒稻草灰（藁灰）', onClick: () => this.answer(1) },
+          { label: 'C　在表面塗一層菜籽油', onClick: () => this.answer(2) },
+        ],
+      });
+    },
+    answer(i) {
+      if (i === 1) {
+        this.piece.coated = true;
+        ui.toast('正確。沒有保護的話，鋼的表面在高溫下會氧化成一層氧化皮，鋼片就熔接不上。濡和紙把鋼片包住、不會散開；泥漿（泥汁）和稻草灰（藁灰）隔絕空氣，也像助熔劑一樣讓鋼片表面乾淨、容易熔接。', 'good', 6000);
+      } else {
+        this.piece.coated = true;
+        G.S.flaws.oxide += 0.1;
+        ui.toast((i === 0 ? '沒有保護的鋼在高溫下表面會氧化成一層氧化皮，夾在鋼片之間就熔接不上。' : '油在高溫下很快就燒光，擋不住空氣，鋼的表面一樣會氧化成氧化皮，鋼片熔接不上。') + '正確做法是用濡和紙包好，讓鋼片不散開；再淋泥漿（泥汁）、撒稻草灰（藁灰），隔絕空氣並幫助熔接。師傅幫你重新處理了。', 'bad', 7000);
+      }
+      ui.learn('wara');
+      ui.objective('按 E 放入爐床（火床），送風加熱到熔接溫度（沸く）——淡黃到白，取出後在鐵砧（金床）上敲打熔接。');
+      this.setActions();
+    },
+    setActions() {
+      ui.actions(forgeActions());
+    },
+    toggleFire() {
+      this.piece.loc = this.piece.loc === 'fire' ? 'anvil' : 'fire';
+      this.setActions();
+    },
+    update(dt) {
+      F.update(dt);
+      hammer.update(dt);
+      const p = this.piece;
+      if (p.loc === 'fire' && p.temp > 1390) {
+        G.S.kawaCarbon -= 0.06 * dt;
+        G.S.flaws.burn += 0.05 * dt;
+        if (Math.random() < 0.3) { const h = R.hearthPos(); R.spark(h.x, h.y - 20, 2, 1450, 'burn'); }
+        if (!this.burnWarned) { this.burnWarned = true; ui.toast('🔥 鋼噴出星形火花——<b>鋼在燃燒（燃えている）！</b>鋼在燃燒，碳正在流失。快停止送風或取出！', 'bad', 5000); }
+      }
+      ui.heat(p.temp);
+      ui.status([
+        ['熔接進度', '■'.repeat(this.weld) + '□'.repeat(8 - this.weld)],
+        ['保護膜', p.coated ? '稻草灰（藁灰）・泥漿（泥汁）' : '無', ],
+        G.opts.assist ? ['目標', '熔接溫度（沸く），約1250°C 以上'] : null,
+      ]);
+    },
+    pointerDown(x, y) {
+      const p = this.piece;
+      if (p.loc !== 'anvil') return;
+      const a = R.anvilPos();
+      hammer.swing(a.x, a.y + 10, () => this.strike());
+    },
+    strike() {
+      const p = this.piece, a = R.anvilPos();
+      impact(a.x, a.y + 10, p.temp);
+      if (p.temp < 800) {
+        G.audio.crack();
+        G.S.flaws.crack += 0.08;
+        ui.toast('鏘！太冷了，鋼片沒有熔接，反而可能裂開。（暗紅以下不要硬敲）', 'bad');
+        ui.learn('ware');
+        return;
+      }
+      if (p.temp < 1230) {
+        G.S.flaws.weld += 0.03;
+        ui.toast('還沒「熔接溫度（沸く）」——顏色不夠白，鋼片還沒熔接上。', 'warn', 2000);
+        return;
+      }
+      this.weld++;
+      p.temp -= 25;
+      if (this.weld >= 8) {
+        ui.card({
+          kicker: '完成',
+          title: '堆疊熔接（積み沸かし）完成',
+          body: '<p>鋼片熔接成一整塊了。接下來是折疊鍛打（折り返し鍛錬）。</p>',
+          buttons: [{ label: '下一步', primary: true, onClick: () => G.nextStage() }],
+        });
+      }
+    },
+    render(ctx, time) {
+      renderForgeScene(ctx, time, (c) => drawBilletPiece(c, this.piece));
+    },
+  };
+
+  // 在火床或金床上畫鋼塊，回傳光源
+  function drawBilletPiece(ctx, p) {
+    if (p.loc === 'fire') {
+      const r = R._coalRect || { x: 0, y: 0, w: 100, h: 50 };
+      R.drawBillet(ctx, r.x + r.w * 0.5, r.y + r.h * 0.45, p, 0.85, false);
+      return [{ x: r.x + r.w / 2, y: r.y, r: 300, t: p.temp }];
+    }
+    const a = R.anvilPos();
+    R.drawBillet(ctx, a.x, a.y + R.size().H * 0.035, p, 1.2, true);
+    R.drawHammer(ctx, hammer.t >= 0 ? hammer.tx : a.x, hammer.t >= 0 ? hammer.ty : a.y, hammer.value());
+    return [{ x: a.x, y: a.y, r: 380, t: p.temp }];
+  }
+
+  // =====================================================
+  // 折り返し鍛錬
+  // =====================================================
+  G.STAGES.fold = {
+    enter() {
+      F.night = 0;
+      this.piece = { temp: 1000, loc: 'anvil', len: 0.75, coated: false, welded: true, weldHits: 0 };
+      this.dir = '十文字';
+      F.reset(this.piece);
+      ui.title('第三道工序　折疊鍛打（折り返し鍛錬）', '');
+      G.intro('fold', () => this.help());
+      this.setActions();
+    },
+    help() {
+      ui.objective('敲長到一定長度後按 F 折返。每次折返後：R 撒稻草灰（藁灰） → E 加熱到熔接溫度（沸く） → 先敲幾下讓它熔接。');
+    },
+    setActions() {
+      const p = this.piece, S = G.S;
+      ui.actions(
+        forgeActions([
+          { label: '稻草灰（藁灰）・泥漿（泥汁）', keyLabel: 'R', key: 'KeyR', disabled: p.coated, onClick: () => this.coat() },
+          { label: '折返', keyLabel: 'F', key: 'KeyF', disabled: !(p.loc === 'anvil' && p.len >= 1.4 && p.welded), primary: p.loc === 'anvil' && p.len >= 1.4 && p.welded, onClick: () => this.fold() },
+          { label: '同向折疊（一文字）', keyLabel: '1', key: 'Digit1', active: this.dir === '一文字', onClick: () => { this.dir = '一文字'; this.setActions(); } },
+          { label: '交叉折疊（十文字）', keyLabel: '2', key: 'Digit2', active: this.dir === '十文字', onClick: () => { this.dir = '十文字'; this.setActions(); } },
+          { label: '結束鍛打（鍛錬を終える）', disabled: S.folds < 5 || !p.welded, onClick: () => this.finish(), cls: 'end' },
+        ])
+      );
+    },
+    coat() {
+      this.piece.coated = true;
+      ui.toast('撒上稻草灰（藁灰）、淋上泥漿（泥汁）。', 'note', 1500);
+      this.setActions();
+    },
+    toggleFire() {
+      const p = this.piece;
+      if (p.loc === 'anvil' && !p.coated && !p.welded) {
+        G.S.flaws.oxide += 0.12;
+        ui.toast('沒撒稻草灰（藁灰）、淋泥漿（泥汁）就放進火裡——表面會氧化，層間會留下氧化皮。（下次記得先按 R）', 'bad', 4500);
+        ui.learn('wara');
+      }
+      p.loc = p.loc === 'fire' ? 'anvil' : 'fire';
+      this.setActions();
+    },
+    fold() {
+      const p = this.piece, S = G.S;
+      if (p.temp < 850) { ui.toast('太冷了，折不動。先回爐床（火床）加熱。', 'warn'); return; }
+      S.folds++;
+      S.dirs.push(this.dir);
+      S.kawaCarbon -= 0.045;
+      S.impurity *= 0.72;
+      p.len = 0.75; p.welded = false; p.weldHits = 0; p.coated = false;
+      G.audio.strike(0.5);
+      R.cam.shake = 0.5;
+      const layers = Math.pow(2, S.folds);
+      ui.toast(`第 ${S.folds} 次折疊（${this.dir === '一文字' ? '同向' : '交叉'}）——現在約 ${layers.toLocaleString()} 層。`, 'note', 2200);
+      if (S.folds === 1) ui.learn('hada');
+      if (S.folds === 7) ui.toast('初段鍛打（下鍛え）大致完成。一般會再組合鋼塊進行精段鍛打（上鍛え），外層鋼（皮鉄）總共大約折 12～15 次。', 'note', 5000);
+      if (S.folds === 16) ui.toast('已經超過 15 次了。每次加熱都會脫碳，鋼可能會變得太軟。', 'warn', 5000);
+      this.setActions();
+    },
+    finish() {
+      const S = G.S;
+      const c = S.kawaCarbon;
+      let msg;
+      if (c > 0.85) msg = '碳含量還偏高，鋼會太硬太脆。通常要再多折幾次。';
+      else if (c >= 0.55) msg = '碳含量落在適合外層鋼（皮鉄）的範圍（約 0.6～0.7%）。';
+      else msg = '碳流失太多，鋼偏軟，刃口不容易燒硬。';
+      ui.card({
+        kicker: '鍛打（鍛錬）終了',
+        title: `外層鋼（皮鉄）：折返 ${S.folds} 次，約 ${Math.pow(2, S.folds).toLocaleString()} 層`,
+        body: `<p>推定碳含量 <b>${c.toFixed(2)}%</b>——${msg}</p><p>芯鋼（心鉄）也由弟子鍛好了（較軟的低碳鋼，折返較少次）。</p>`,
+        buttons: [{ label: '下一步：鋼材組合（造り込み）', primary: true, onClick: () => G.nextStage() }],
+      });
+    },
+    update(dt) {
+      F.update(dt);
+      hammer.update(dt);
+      const p = this.piece, S = G.S;
+      if (p.loc === 'fire' && p.temp > 1250) S.kawaCarbon -= 0.0015 * dt;
+      if (p.loc === 'fire' && p.temp > 1390) {
+        S.kawaCarbon -= 0.05 * dt; S.flaws.burn += 0.04 * dt;
+        if (Math.random() < 0.3) { const h = R.hearthPos(); R.spark(h.x, h.y - 20, 2, 1450, 'burn'); }
+        if (!this.burnWarned) { this.burnWarned = true; ui.toast('🔥 鋼在燃燒（燃えている）！鋼在燒，碳正在大量流失。', 'bad', 4000); }
+      }
+      ui.heat(p.temp);
+      const layers = Math.pow(2, S.folds);
+      ui.status([
+        ['折返次數', `${S.folds} 次`],
+        ['層數', layers.toLocaleString()],
+        ['推定炭素量', `${S.kawaCarbon.toFixed(2)} %`, ],
+        ['長度', '▮'.repeat(Math.round((p.len - 0.7) / 0.1)) + (p.len >= 1.4 ? '　可以折返' : '')],
+        ['熔接', p.welded ? '已熔接' : `未熔接（${p.weldHits}/3）`],
+        ['保護膜', p.coated ? '有' : '無'],
+        S.flaws.crack + S.flaws.oxide + S.flaws.weld > 0.15 ? Object.assign(['瑕疵', '有疑慮'], { warn: true }) : null,
+      ]);
+    },
+    pointerDown() {
+      const p = this.piece;
+      if (p.loc !== 'anvil') return;
+      const a = R.anvilPos();
+      hammer.swing(a.x + G.rand(-30, 30), a.y + 10, () => this.strike());
+    },
+    strike() {
+      const p = this.piece, S = G.S, a = R.anvilPos();
+      impact(a.x, a.y + 10, p.temp);
+      if (p.temp < 800) {
+        G.audio.crack();
+        if (Math.random() < 0.5) { S.flaws.crack += 0.1; ui.toast('啪——太冷還硬敲，鋼裂了一道細縫（鍛造裂紋（鍛え割れ））。', 'bad'); ui.learn('ware'); }
+        else ui.toast('太冷了，鋼幾乎沒有變形。回爐床（火床）加熱吧。', 'warn', 1800);
+        return;
+      }
+      if (!p.welded) {
+        if (p.temp >= 1230) {
+          p.weldHits++;
+          if (p.weldHits >= 3) { p.welded = true; ui.toast('層與層熔接好了，可以開始打長。', 'good', 1800); }
+        } else {
+          S.flaws.weld += 0.04;
+          ui.toast('折返後要先「熔接加熱（沸かし）」：溫度不夠，層與層沒熔接上。', 'warn', 2200);
+        }
+        this.setActions();
+        return;
+      }
+      if (p.temp < 1000) { p.len += 0.03; } else p.len += 0.07;
+      p.temp -= 12;
+      if (p.len >= 1.4 && p.len < 1.48) ui.toast('夠長了——用鏨子（鏨）切出切口，按 F 折返。', 'note', 1800);
+      this.setActions();
+    },
+    render(ctx, time) {
+      this.piece.cut = this.piece.len >= 1.4 && this.piece.welded;
+      renderForgeScene(ctx, time, (c) => drawBilletPiece(c, this.piece));
+    },
+  };
+
+  // =====================================================
+  // 素延べ・火造り（塑形）
+  // =====================================================
+  const NSEG = 36;
+  const BASE = 0.27;       // 初始長度（佔畫面寬比例）
+  const TARGET_LEN = 0.6;  // 目標長度（佔畫面寬比例）
+  const WSCALE = 0.065;    // 寬度 1.0 對應的畫面高度比例
+  function targetW(u) { return G.Blade.widthAt(u) * 0.62; }
+
+  G.STAGES.hizukuri = {
+    enter() {
+      F.night = 0;
+      this.piece = { temp: 1000, loc: 'anvil' };
+      this.w = new Array(NSEG).fill(1);
+      this.kissaki = false; this.hits = 0;
+      this.hotWarned = false;
+      F.reset(this.piece);
+      ui.title('第五道工序　拉長成條（素延べ）・熱鍛塑形（火造り）', '');
+      G.intro('hizukuri', () => ui.objective('點擊鋼條上比粉筆輪廓寬的地方敲打。溫度宜在櫻桃紅～橙（約 750～1100°C）。'));
+      this.setActions();
+    },
+    setActions() {
+      const len = this.length();
+      ui.actions(forgeActions([
+        { label: '切出刀尖（切っ先）', keyLabel: 'K', key: 'KeyK', disabled: this.kissaki || len < TARGET_LEN * 0.93 || this.piece.loc !== 'anvil', onClick: () => this.cutTip() },
+        { label: '塑形完成', id: 'done', primary: this.kissaki, disabled: !this.kissaki, onClick: () => this.finish() },
+      ]));
+    },
+    toggleFire() { this.piece.loc = this.piece.loc === 'fire' ? 'anvil' : 'fire'; this.setActions(); },
+    segLens() { return this.w.map((w) => (BASE / NSEG) / w); },
+    length() { return this.segLens().reduce((a, b) => a + b, 0); },
+    layout() {
+      const { W, H } = R.size(), a = R.anvilPos(), lens = this.segLens();
+      const total = lens.reduce((x, y) => x + y, 0);
+      const x0 = a.x - TARGET_LEN * W * 0.38;
+      return { x0, y: a.y + H * 0.018, lens, total, W, H };
+    },
+    pointerDown(x) {
+      if (this.piece.loc !== 'anvil') return;
+      const L = this.layout();
+      let acc = L.x0, idx = -1;
+      for (let i = 0; i < NSEG; i++) { const l = L.lens[i] * L.W; if (x >= acc && x < acc + l) { idx = i; break; } acc += l; }
+      if (idx < 0) return;
+      hammer.swing(x, L.y + 10, () => this.strike(idx, x, L.y));
+    },
+    strike(i, x, y) {
+      const p = this.piece, S = G.S;
+      impact(x, y + 10, p.temp, 0.6);
+      this.hits++;
+      if (p.temp < 700) {
+        G.audio.crack();
+        if (Math.random() < 0.4) { S.flaws.crack += 0.08; ui.toast('太冷了，刃側出現細裂。', 'bad'); }
+        else ui.toast('太冷，敲不動。', 'warn', 1500);
+        return;
+      }
+      if (p.temp > 1150 && !this.hotWarned) { this.hotWarned = true; ui.toast('熱鍛塑形（火造り）的溫度不必那麼高：過熱會脫碳、晶粒變粗。', 'warn', 3500); }
+      if (p.temp > 1150) S.kawaCarbon -= 0.004;
+      const k = p.temp > 900 ? 0.88 : 0.93;
+      for (let j = -1; j <= 1; j++) {
+        const n = i + j; if (n < 0 || n >= NSEG) continue;
+        this.w[n] = Math.max(0.12, this.w[n] * (j === 0 ? k : 1 - (1 - k) * 0.4));
+      }
+      p.temp -= 8;
+      this.setActions();
+    },
+    cutTip() {
+      this.kissaki = true;
+      G.audio.crack();
+      ui.toast('用鏨子（鏨）把前端斜切下來，再敲出刀尖（切っ先）的形狀。', 'note', 2500);
+      this.setActions();
+    },
+    score() {
+      const L = this.layout();
+      const total = L.total;
+      let err = 0, n = 0, acc = 0, seg = 0;
+      for (let k = 0; k < 60; k++) {
+        const u = (k + 0.5) / 60; const pos = u * TARGET_LEN;
+        while (seg < NSEG - 1 && acc + L.lens[seg] < pos) { acc += L.lens[seg]; seg++; }
+        const w = pos > total ? 0 : this.w[seg];
+        err += Math.abs(w - targetW(u)); n++;
+      }
+      const lenErr = Math.abs(total - TARGET_LEN) / TARGET_LEN;
+      return G.clamp(1 - (err / n) * 2.2 - lenErr * 1.5, 0, 1);
+    },
+    finish() {
+      const sc = this.score();
+      G.S.profileScore = sc;
+      ui.learn('hizukuri', true);
+      ui.card({
+        kicker: '熱鍛塑形（火造り）完成',
+        title: '刀形打出來了',
+        body: `<p>輪廓吻合度：<b>${Math.round(sc * 100)}</b> / 100</p><p>${sc > 0.75 ? '身幅與長度都很接近設計。' : sc > 0.5 ? '形狀大致成形，但有些地方寬窄不均，之後的粗整形（鍛冶押し）要多削一些。' : '形狀差距不小，需要大量研削修正，刀身會變薄。'}</p><p class="dim">接著鍛冶師會用鏟和銼刀整形（粗整形），讓表面平整，以便塗燒刃土（焼刃土）。</p>`,
+        buttons: [{ label: '下一步：塗土（土置き）', primary: true, onClick: () => G.nextStage() }],
+      });
+    },
+    update(dt) {
+      F.update(dt);
+      hammer.update(dt);
+      ui.heat(this.piece.temp);
+      const len = this.length();
+      ui.status([
+        ['長度', `${Math.round((len / TARGET_LEN) * 100)}%`],
+        ['刀尖（切っ先）', this.kissaki ? '已切出' : '未'],
+        ['輪廓吻合', `${Math.round(this.score() * 100)}`],
+      ]);
+    },
+    render(ctx, time) {
+      renderForgeScene(ctx, time, (c) => this.drawBar(c));
+    },
+    drawBar(ctx) {
+      const p = this.piece;
+      const col = (k) => {
+        const hc = G.heatColor(p.temp), d = [44, 40, 37];
+        return `rgb(${(d[0] * (1 - hc[3]) + hc[0] * hc[3] * k) | 0},${(d[1] * (1 - hc[3]) + hc[1] * hc[3] * k) | 0},${(d[2] * (1 - hc[3]) + hc[2] * hc[3] * k) | 0})`;
+      };
+      if (p.loc === 'fire') {
+        const r = R._coalRect || { x: 0, y: 0, w: 100, h: 50 };
+        ctx.fillStyle = col(1);
+        ctx.fillRect(r.x + r.w * 0.15, r.y + r.h * 0.4, r.w * 0.7, r.h * 0.12);
+        R.drawTongs(ctx, r.x + r.w * 0.15, r.y + r.h * 0.46);
+        return [{ x: r.x + r.w / 2, y: r.y, r: 300, t: p.temp }];
+      }
+      const L = this.layout(), Hh = L.H * WSCALE;
+      // 粉筆輪廓（目標）
+      ctx.save();
+      ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(235,230,215,0.55)'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let k = 0; k <= 80; k++) { const u = k / 80, x = L.x0 + u * TARGET_LEN * L.W; let w = targetW(u); if (u > 0.93) w *= Math.sqrt(Math.max(0, 1 - ((u - 0.93) / 0.07) ** 2)); ctx.lineTo(x, L.y + w * Hh); }
+      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(L.x0, L.y); ctx.lineTo(L.x0 + TARGET_LEN * L.W, L.y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+      // 鋼條
+      ctx.beginPath(); ctx.moveTo(L.x0, L.y);
+      let acc = L.x0;
+      const pts = [];
+      for (let i = 0; i < NSEG; i++) { const l = L.lens[i] * L.W; pts.push([acc, acc + l, this.w[i]]); acc += l; }
+      const end = acc;
+      ctx.lineTo(end, L.y);
+      for (let i = NSEG - 1; i >= 0; i--) {
+        let w = pts[i][2];
+        const u = (pts[i][0] - L.x0) / (end - L.x0);
+        if (this.kissaki && u > 0.93) w *= Math.sqrt(Math.max(0, 1 - ((u - 0.93) / 0.07) ** 2));
+        ctx.lineTo(pts[i][1], L.y + w * Hh); ctx.lineTo(pts[i][0], L.y + w * Hh);
+      }
+      ctx.closePath();
+      ctx.fillStyle = col(1); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1; ctx.stroke();
+      // 厚度側面
+      ctx.fillStyle = col(0.7); ctx.fillRect(L.x0, L.y - 5, end - L.x0, 5);
+      R.drawTongs(ctx, L.x0 + 4, L.y + Hh * 0.3);
+      R.drawHammer(ctx, hammer.t >= 0 ? hammer.tx : (L.x0 + end) / 2, hammer.t >= 0 ? hammer.ty : L.y, hammer.value());
+      return [{ x: (L.x0 + end) / 2, y: L.y, r: 420, t: p.temp }];
+    },
+  };
+
+  // =====================================================
+  // 焼き入れ
+  // =====================================================
+  const NT = 10;
+  G.STAGES.yaki = {
+    enter() {
+      F.night = 1;
+      this.piece = { temp: 25, loc: 'fire', noSim: true };
+      this.temps = new Array(NT).fill(30);
+      this.pos = 0;   // 刀在火中的位移 -1..1
+      this.phase = 'heat'; this.moved = false;
+      F.reset(this.piece);
+      F.fire = 820;
+      R.cam.tx = -1; R.cam.x = -1;
+      ui.title('第七道工序　淬火（焼き入れ）', '');
+      G.intro('yaki', () => ui.objective('均勻加熱整把刀（約 750～800°C，明亮的紅）。全長顏色一致時按 Q 入水。'));
+      ui.actions([
+        { label: '風箱送風（鞴）', keyLabel: 'Space', hold: 'bellows', sub: '按住' },
+        { label: '入水！', keyLabel: 'Q', key: 'KeyQ', primary: true, onClick: () => this.quench() },
+      ]);
+    },
+    update(dt) {
+      if (this.phase !== 'heat') { this.updateReveal(dt); return; }
+      F.update(dt);
+      R.cam.tx = -1;
+      // A/D 或滑鼠控制刀的位置
+      const { W } = R.size();
+      if (G.input.keys.KeyA) this.pos -= dt * 1.2;
+      if (G.input.keys.KeyD) this.pos += dt * 1.2;
+      this.pos = G.clamp(this.pos, -1, 1);
+      if (Math.abs(this.pos) > 0.4) this.moved = true;
+      for (let i = 0; i < NT; i++) {
+        const segPos = (i / (NT - 1)) * 2 - 1 + this.pos * 1.2; // 相對火心
+        const hf = Math.exp(-(segPos * segPos) / 0.35);
+        const target = 30 + (F.fire - 30) * (0.25 + 0.75 * hf);
+        this.temps[i] = G.approach(this.temps[i], target, 0.12 + 0.25 * hf, dt);
+      }
+      const mn = Math.min(...this.temps), mx = Math.max(...this.temps);
+      const avg = this.temps.reduce((a, b) => a + b, 0) / NT;
+      ui.heat(avg, '刀身平均');
+      ui.status([
+        ['最低', G.opts.assist ? `${G.heatName(mn)}` : '—'],
+        ['最高', G.opts.assist ? `${G.heatName(mx)}` : '—'],
+        ['溫差', G.opts.assist ? `約 ${Math.round(mx - mn)}°C` : '—', ],
+      ]);
+    },
+    pointerMove(x) {
+      if (this.phase !== 'heat') return;
+      const { W } = R.size();
+      this.pos = G.clamp((x / W - 0.5) * 2.4, -1, 1);
+    },
+    quench() {
+      if (this.phase !== 'heat') return;
+      this.phase = 'quench';
+      this.t = 0;
+      const S = G.S, T = this.temps;
+      const soft = T.filter((t) => t < 730).length;
+      const hot = T.filter((t) => t > 880).length;
+      const max = Math.max(...T);
+      const crack = max > 960 || (hot >= 3 && Math.random() < 0.5) || (S.flaws.crack > 0.25 && Math.random() < 0.5);
+      const hi = S.hamonInfo || { mean: 0.3 };
+      S.quench = { temps: T.slice(), soft, hot, crack, max };
+      // 反り：燒硬的比例越高越彎（約 1.0～2.6cm）
+      S.sori = G.clamp(0.9 + hi.mean * 2.4 * (1 - soft / NT), 0.6, 2.8);
+      G.audio.hiss();
+      G.audio.setBellows(false);
+      const { W, H } = R.size();
+      R.steam(W / 2, H * 0.75, 40);
+      R.cam.shake = 0.6;
+      ui.actions([]);
+      ui.heat(null);
+    },
+    updateReveal(dt) {
+      this.t += dt;
+      if (this.phase === 'quench' && this.t > 2.2) { this.phase = 'reveal'; this.t = 0; }
+      if (this.phase === 'reveal' && this.t > 3.6 && !this.shown) { this.shown = true; this.result(); }
+    },
+    result() {
+      const q = G.S.quench, S = G.S;
+      const lines = [];
+      if (q.crack) lines.push('<p class="bad">⚠ 入水的瞬間傳出「キン」的一聲——<b>淬火裂紋（焼き割れ）</b>。刃口出現裂痕。溫度太高或鋼裡有隱藏的裂縫時容易發生。</p>');
+      if (q.soft) lines.push(`<p class="warn">有 ${q.soft} 段溫度不夠（低於約 730°C），那些地方<b>沒有淬硬（焼きが入らない）</b>（沒有燒硬）。</p>`);
+      if (q.hot && !q.crack) lines.push(`<p class="warn">有 ${q.hot} 段過熱，晶粒會變粗，刃紋（刃文）的沸會變得粗大。</p>`);
+      if (!q.crack && !q.soft && !q.hot) lines.push('<p class="good">加熱均勻，溫度恰到好處。刃口確實燒硬了。</p>');
+      lines.push(`<p>刀身產生了約 <b>${S.sori.toFixed(1)} cm</b> 的弧度（反り）。</p>`);
+      ui.learn('sori'); ui.learn('aitori');
+      ui.card({
+        kicker: '淬火（焼き入れ）',
+        title: q.crack ? '淬火裂紋（焼き割れ）……' : '焼きが入った',
+        body: lines.join('') + ui.knowHtml(['sori', 'aitori']),
+        buttons: [{ label: '下一步：研磨（研ぎ）', primary: true, onClick: () => G.nextStage() }],
+        wide: true,
+      });
+    },
+    render(ctx, time) {
+      if (this.phase === 'heat' || (this.phase === 'quench' && this.t < 0.3)) {
+        renderForgeScene(ctx, time, (c) => this.drawInFire(c));
+        return;
+      }
+      // 入水之後：近景看反り出現
+      const { W, H } = R.size();
+      ctx.fillStyle = '#0b0a0a'; ctx.fillRect(0, 0, W, H);
+      R.drawBench(ctx);
+      ctx.fillStyle = 'rgba(0,0,10,0.55)'; ctx.fillRect(0, 0, W, H);
+      const S = G.S;
+      let sori;
+      if (this.phase === 'quench') { const k = this.t / 2.2; sori = k < 0.3 ? -0.4 * (k / 0.3) : G.lerp(-0.4, S.sori * 0.6, (k - 0.3) / 0.7); }
+      else sori = G.lerp(S.sori * 0.6, S.sori, G.smooth(0, 1.5, this.t));
+      const g = G.Blade.geom(W * 0.06, H * 0.48, W * 0.88, H * 0.11, sori * (W * 0.88) / 70);
+      G.Blade.draw(ctx, g, { polish: { scale: 1, rough: 1, lustre: 0, hamonVis: 0, hadaVis: 0 }, clay: this.phase === 'quench' ? G.S.clay : null, temps: this.phase === 'quench' ? this.temps.map((t) => t * Math.max(0, 1 - this.t * 1.5)) : null });
+      ctx.fillStyle = 'rgba(220,220,230,0.8)'; ctx.font = '15px "Hiragino Mincho ProN", serif';
+      ctx.fillText(this.phase === 'quench' ? '先往刃的方向彎（反向彎曲（下反り））……' : '……接著翻轉，產生弧度（反り）。', W * 0.06, H * 0.3);
+      R.vignette(ctx, 0.6);
+    },
+    drawInFire(ctx) {
+      const r = R._coalRect || { x: 0, y: 0, w: 100, h: 50 };
+      const cx = r.x + r.w / 2;
+      const len = r.w * 1.5, x0 = cx - len / 2 + this.pos * r.w * 0.55;
+      const g = G.Blade.geom(x0, r.y + r.h * 0.35, len, r.h * 0.22, 0);
+      G.Blade.draw(ctx, g, { polish: { scale: 1, rough: 1, lustre: 0, hamonVis: 0, hadaVis: 0 }, clay: G.S.clay, temps: this.temps });
+      R.drawTongs(ctx, x0 + 6, r.y + r.h * 0.42);
+      const avg = this.temps.reduce((a, b) => a + b, 0) / NT;
+      return [{ x: cx, y: r.y, r: 260, t: avg }];
+    },
+  };
+})(window.G);

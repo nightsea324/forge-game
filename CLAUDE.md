@@ -1,0 +1,16 @@
+# forge-game
+
+## Dev server
+- 固定使用 port **8765**：`python3 -m http.server 8765 --bind 127.0.0.1`（在 forge-game/ 目錄下執行）
+- 網址：http://127.0.0.1:8765
+- 這個 server 由使用者開著邊看邊測。**不要關閉、重啟或換 port。**
+- 啟動前先檢查 port 是否已被佔用：`lsof -i :8765`。已經在跑就直接沿用，不要再開一個。
+- 純靜態檔案，修改後瀏覽器重新整理即可，不需要重啟 server。
+
+## 測試
+- 自動通關測試：http://127.0.0.1:8765/test/autoplay.html （無頭執行：Chrome `--headless=new --dump-dom` 後讀 `<pre id="log">`，最後一行應為 ALL PASSED）
+- 跳關：`#stage=<id>&skip`
+
+## 文字規則
+- 日文術語一律寫成「中文（日文）」，同一段文字只在第一次出現時加括號。新術語先加到 `data/knowledge.js` 的 `G.TERMS`。
+- 程式內部用的值（'柾目'、'板目'、'一文字'、'十文字'、刃紋類型）保持日文，顯示時透過 `G.t()`。
