@@ -14,14 +14,10 @@
       const bel = G.holding('bellows', 'Space');
       this.bellows = bel;
       G.audio.setBellows(bel);
-      // 設備：爐床等級決定最高溫，風箱等級決定火力穩定度；工房模式要燒木炭
+      // 設備：爐床等級決定最高溫，風箱等級決定火力穩定度
       const eq = G.Career ? G.Career.equip() : { maxT: 1480, wob: 10 };
       this.t = (this.t || 0) + dt;
       let target = bel ? eq.maxT + (Math.sin(this.t * 1.7) + Math.sin(this.t * 4.3) * 0.6) * eq.wob : 860;
-      const p0 = this.piece;
-      if (G.Career && G.S && G.S.mode === 'career' && p0 && (p0.loc === 'fire' || bel)) {
-        if (!G.Career.burn(dt * (bel ? 0.16 : 0.08))) target = 560; // 炭燒光了
-      }
       this.fire = G.approach(this.fire, target, bel ? 0.5 : 0.16, dt);
       G.audio.setFire(G.clamp((this.fire - 800) / 600, 0, 1));
       const p = this.piece;
@@ -63,7 +59,6 @@
       { label: p && p.loc === 'fire' ? '取出到鐵砧（金床）' : '放入爐床（火床）', keyLabel: 'E', key: 'KeyE', onClick: () => G.stage.toggleFire() },
       ...(G.Staff ? G.Staff.sakiteAction() : []),
       ...(G.Staff ? G.Staff.airAction() : []),
-      ...(G.S && G.S.mode === 'career' ? [{ label: '緊急補炭', keyLabel: 'C', key: 'KeyC', sub: `${G.Career.PRICE.charcoalRush} 文／袋`, onClick: () => G.Career.rushCharcoal() }] : []),
       ...(extra || []),
     ];
   }

@@ -187,7 +187,7 @@ function run() {
       quench(); G.ui.closeCard(); G.nextStage(); G.ui.closeCard();
       polish(G.STAGES.togi); G.ui.closeCard(); G.nextStage(); shito(); G.nextStage();
       const r = G.STAGES.result.r;
-      log('   小刀 ' + r.grade + ' ' + r.total + '点　錢 ' + money0 + ' → ' + d.money + '　名聲 ' + d.rep + '　敲打 ' + d.skills.hammer.toFixed(1) + '　木炭 ' + d.inv.charcoal.toFixed(1));
+      log('   小刀 ' + r.grade + ' ' + r.total + '点　錢 ' + money0 + ' → ' + d.money + '　名聲 ' + d.rep + '　敲打 ' + d.skills.hammer.toFixed(1));
       if (d.money <= money0 && r.total >= 40) throw new Error('沒有付款');
       if (d.active) throw new Error('訂單未結');
     });
@@ -225,7 +225,7 @@ function run() {
     step('工房：弟子代做與向鎚（短刀）', () => {
       const C = G.Career, d = C.data;
       d.money = 5000; d.rep = 30; d.apprentices = []; G.Staff.hire(); d.machines.grinder = true;
-      d.inv.tama_high = 1; d.inv.tama_low = 0; d.inv.tama_mid = 0; d.inv.charcoal = 50;
+      d.inv.tama_high = 1; d.inv.tama_low = 0; d.inv.tama_mid = 0;
       const o = { id: 2, client: 'samurai', blade: 'tanto', min: 40, req: 'nocrack', pay: 400, deadline: 99 };
       d.orders = [o]; C.accept(o);
       if (G.stageId !== 'sort' || !G.Staff.canDelegate('sort')) throw new Error('不能代做分選');

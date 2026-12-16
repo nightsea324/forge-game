@@ -13,37 +13,37 @@
       id: 'kogatana', name: '小刀', region: '日本・鄉間鐵匠（野鍛冶）', enabled: true, unlockRep: 0, profile: 'kogatana',
       desc: '用現成的鋼條直接打成小刀。只要熱鍛塑形、淬火、研磨三道工序，最適合入門。',
       flow: ['hizukuri', 'yaki', 'togi', 'shito', 'result'],
-      material: 'bar', charcoal: 6, basePay: 120, days: 1, stones: ['kongo', 'nakanagura', 'koma'],
+      material: 'bar', basePay: 120, days: 1, stones: ['kongo', 'nakanagura', 'koma'],
     },
     {
       id: 'hocho', name: '菜刀（包丁）', region: '日本・鄉間鐵匠（野鍛冶）', enabled: true, unlockRep: 0, profile: 'hocho',
       desc: '不用敲，直接拿鋼板用銼刀或砂輪「磨」出刀形（研削塑形），再淬火、研磨。',
       flow: ['kezuri', 'yaki', 'togi', 'shito', 'result'],
-      material: 'bar', charcoal: 4, basePay: 150, days: 1, stones: ['kongo', 'nakanagura', 'koma'],
+      material: 'bar', basePay: 150, days: 1, stones: ['kongo', 'nakanagura', 'koma'],
     },
     {
       id: 'repair', name: '修刀（研ぎ直し）', region: '客人帶來的舊刀', enabled: true, unlockRep: 0, profile: 'kogatana', orderOnly: true,
       desc: '刃口有缺口、鈍了的舊刀。重新研磨就好，當天交貨。',
       flow: ['togi', 'result'],
-      material: null, charcoal: 0, basePay: 60, days: 0, stones: ['binsui', 'nakanagura', 'koma'],
+      material: null, basePay: 60, days: 0, stones: ['binsui', 'nakanagura', 'koma'],
     },
     {
       id: 'tanto', name: '短刀', region: '日本', enabled: true, unlockRep: 20, profile: 'tanto',
       desc: '刀身約一尺（約 30 cm）以下、幾乎沒有弧度（反り）。要選鋼、折疊鍛打、塗土出刃紋（刃文）。',
       flow: ['sort', 'tsumi', 'fold', 'tsukuri', 'hizukuri', 'tsuchi', 'yaki', 'togi', 'mei', 'saya', 'shito', 'result'],
-      material: 'tama', charcoal: 16, basePay: 420, days: 3,
+      material: 'tama', basePay: 420, days: 3,
     },
     {
       id: 'baat', name: '詠春八斬刀（一對）', region: '中國・廣東', enabled: true, unlockRep: 40, profile: 'baat',
       desc: '詠春拳的雙刀。刀身短而寬、D 形護手。熟鐵夾鋼鍛接，整體淬火後看回火色回火，兩把要配得一樣重。',
       flow: ['jiagang', 'hizukuri', 'yaki', 'huihuo', 'togi', 'hushou', 'shito', 'result'],
-      material: 'jia', charcoal: 14, basePay: 600, days: 3, stones: ['cn_cu', 'cn_zhong', 'cn_xi'],
+      material: 'jia', basePay: 600, days: 3, stones: ['cn_cu', 'cn_zhong', 'cn_xi'],
     },
     {
       id: 'katana', name: '日本刀（打刀）', region: '日本', enabled: true, unlockRep: 80, profile: 'katana',
       desc: '砂鐵精鋼（玉鋼）折疊鍛打、包鋼構造、塗土淬火出刃紋（刃文）與弧度（反り）。最後配上刀鎺（鎺）、刀鐔（鐔）、刀柄（柄）與刀鞘（鞘）。',
       flow: ['sort', 'tsumi', 'fold', 'tsukuri', 'hizukuri', 'tsuchi', 'yaki', 'togi', 'mei', 'habaki', 'tsuba', 'tsuka', 'saya', 'shito', 'result'],
-      material: 'tama', charcoal: 30, basePay: 1600, days: 6,
+      material: 'tama', basePay: 1600, days: 6,
     },
     // ---------- 陶藝 ----------
     {

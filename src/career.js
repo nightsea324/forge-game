@@ -4,13 +4,13 @@
   const KEY = 'forge-game.save.v1';
   const C = (G.Career = {});
 
-  C.PRICE = { clay: 30, wood: 6, bar: 40, tama_low: 120, tama_mid: 220, tama_high: 380, jia: 160, charcoal: 8, charcoalRush: 20 };
+  C.PRICE = { clay: 30, wood: 6, bar: 40, tama_low: 120, tama_mid: 220, tama_high: 380, jia: 160 };
   C.UPGRADE = {
     forge: [null, { lv: 2, cost: 600, name: '改良爐床', desc: '最高溫約 1400°C，熔接容易多了。' }, { lv: 3, cost: 1800, name: '大火床', desc: '最高溫約 1480°C，白熱也不費力。' }],
     bellows: [null, { lv: 2, cost: 400, name: '箱式風箱', desc: '火力比皮囊穩定得多。' }, { lv: 3, cost: 1200, name: '大型箱式風箱', desc: '火力幾乎不會忽大忽小。' }],
   };
   const FORGE_NAME = ['', '小土爐', '改良爐床', '大火床'], BELLOWS_NAME = ['', '皮囊風箱', '箱式風箱', '大型箱式風箱'];
-  const MATERIAL_NAME = { clay: '陶土・瓷土（一份）', wood: '薪柴（綑）', bar: '現成鋼條', tama_low: '雜鋼', tama_mid: '玉鋼（二級）', tama_high: '玉鋼（一級）', jia: '熟鐵＋高碳鋼（一對份）', charcoal: '木炭（袋）' };
+  const MATERIAL_NAME = { clay: '陶土・瓷土（一份）', wood: '薪柴（綑）', bar: '現成鋼條', tama_low: '雜鋼', tama_mid: '玉鋼（二級）', tama_high: '玉鋼（一級）', jia: '熟鐵＋高碳鋼（一對份）' };
   const TIER_REP = { chawan: 3, kabin: 6, seiji: 9, repair: 2, kogatana: 3, hocho: 3, tanto: 6, baat: 8, katana: 12 };
 
   const CLIENTS = [
@@ -29,7 +29,7 @@
   function fresh() {
     return {
       v: 1, day: 1, money: 300, rep: 0, tutorialDone: false, forge: 1, bellows: 1,
-      skills: { hammer: 10, fire: 10, polish: 10, clay: 10, throw: 10 }, inv: { charcoal: 20, wood: 20, clay: 1, bar: 1, tama_low: 0, tama_mid: 0, tama_high: 0, jia: 0 },
+      skills: { hammer: 10, fire: 10, polish: 10, clay: 10, throw: 10 }, inv: { wood: 20, clay: 1, bar: 1, tama_low: 0, tama_mid: 0, tama_high: 0, jia: 0 },
       orders: [], active: null, seenTut: {}, made: 0, history: [],
       apprentices: [], machines: { airHammer: false, grinder: false }, mastery: {},
     };
@@ -38,6 +38,7 @@
     try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.v === 1) {
       const f = fresh(); C.data = Object.assign(f, d);
       ['skills', 'inv', 'machines', 'mastery'].forEach((k) => (C.data[k] = Object.assign(fresh()[k], d[k])));
+      delete C.data.inv.charcoal;
       return true;
     } } catch (e) { /* 沒有存檔 */ }
     C.data = fresh(); return false;
@@ -70,23 +71,7 @@
   C.level = (k) => Math.floor(C.data.skills[k] / 20) + 1;
   C.unlocked = (b) => b.enabled && C.data.rep >= (b.unlockRep || 0);
 
-  // 木炭：回傳是否還有炭
-  C.burn = function (amt) {
-    const inv = C.data.inv;
-    if (inv.charcoal <= 0) {
-      if (!C._outWarned) { C._outWarned = true; ui.toast('木炭燒光了，火快熄了！按 <kbd>C</kbd> 緊急補炭（比較貴）。', 'bad', 4000); }
-      return false;
-    }
-    inv.charcoal = Math.max(0, inv.charcoal - amt);
-    C._outWarned = false;
-    return true;
-  };
   C.burnWood = function (amt) { C.data.inv.wood = Math.max(0, C.data.inv.wood - amt); return C.data.inv.wood > 0; };
-  C.rushCharcoal = function () {
-    if (C.data.money < C.PRICE.charcoalRush) { ui.toast('錢不夠了。', 'bad', 1800); return; }
-    C.data.money -= C.PRICE.charcoalRush; C.data.inv.charcoal += 1; C.save();
-    ui.toast('跑去隔壁買了一袋木炭。', 'note', 1500);
-  };
 
   // ---------- 工序熟練：做得好 3 次後可以憑經驗快速完成 ----------
   const QUALITY = {
@@ -147,7 +132,6 @@
     const b = G.blade(o.blade);
     if (!C.materialOk(b)) { ui.toast(`沒有材料：需要「${b.material === 'tama' ? '玉鋼或雜鋼' : MATERIAL_NAME[b.material]}」。先到採購買。`, 'warn', 2800); return; }
     if (b.wood && C.data.inv.wood < b.wood * 0.5) ui.toast(`薪柴只剩 ${Math.floor(C.data.inv.wood)} 綑，這件大約要 ${b.wood} 綑。`, 'warn', 3200);
-    if (b.charcoal && C.data.inv.charcoal < b.charcoal * 0.5) ui.toast(`木炭只剩 ${Math.floor(C.data.inv.charcoal)} 袋，這把刀大約要 ${b.charcoal} 袋。`, 'warn', 3200);
     const start = (grade) => {
       const key = b.material === 'tama' ? 'tama_' + grade : b.material;
       if (key) C.data.inv[key]--;
@@ -218,7 +202,7 @@
       this.show();
       if (!C.data.seenTut.workshop) {
         C.data.seenTut.workshop = true; C.save();
-        ui.toast('這是你的工房。<br>① 在「訂單」接單（要有材料）<br>② 材料不夠就到「採購」買，也別忘了木炭<br>③ 賺了錢到「設備」升級爐床和風箱<br>名聲越高，越難的刀種就會解鎖。', 'note', 12000);
+        ui.toast('這是你的工房。<br>① 在「訂單」接單（要有材料）<br>② 材料不夠就到「採購」買（陶藝還需要薪柴）<br>③ 賺了錢到「設備」升級爐床和風箱<br>名聲越高，越難的刀種就會解鎖。', 'note', 12000);
       }
     },
     show() {
@@ -226,20 +210,20 @@
       const tab = (id, name) => `<a class="hub-tab${this.tab === id ? ' on' : ''}" data-tab="${id}">${name}</a>`;
       let body = `<div class="hub-stats">
           <span>第 <b>${d.day}</b> 天</span><span>💰 <b>${d.money}</b> 文</span><span>名聲 <b>${d.rep}</b></span>
-          <span>敲打 Lv <b>${C.level('hammer')}</b>・看火 Lv <b>${C.level('fire')}</b>・研磨 Lv <b>${C.level('polish')}</b>・塗土 Lv <b>${C.level('clay')}</b>・拉坯 Lv <b>${C.level('throw')}</b></span><span>弟子 <b>${d.apprentices.length}</b></span><span>🔥 ${FORGE_NAME[d.forge]}・${BELLOWS_NAME[d.bellows]}</span><span>木炭 <b>${Math.floor(d.inv.charcoal)}</b> 袋・薪柴 <b>${Math.floor(d.inv.wood)}</b> 綑</span>
+          <span>敲打 Lv <b>${C.level('hammer')}</b>・看火 Lv <b>${C.level('fire')}</b>・研磨 Lv <b>${C.level('polish')}</b>・塗土 Lv <b>${C.level('clay')}</b>・拉坯 Lv <b>${C.level('throw')}</b></span><span>弟子 <b>${d.apprentices.length}</b></span><span>🔥 ${FORGE_NAME[d.forge]}・${BELLOWS_NAME[d.bellows]}</span><span>薪柴 <b>${Math.floor(d.inv.wood)}</b> 綑</span>
         </div><div class="hub-tabs">${tab('orders', '訂單')}${tab('shop', '採購')}${tab('upgrade', '設備')}${tab('staff', '人手')}${tab('log', '紀錄')}</div><div class="hub-body">`;
       if (this.tab === 'orders') {
         body += d.orders.map((o, i) => {
           const b = G.blade(o.blade), cl = client(o.client), ok = C.materialOk(b);
           return `<div class="hub-row"><div><h4>${b.craft === 'pottery' ? '〔陶藝〕' : '〔鍛冶〕'}${b.name}　<small>${cl.name}</small></h4>
-            <p>${cl.want}</p><p class="dim">最低 ${o.min} 分${o.req ? `・要求：${REQ_TEXT[o.req]}` : ''}・${b.days ? `約 ${b.days} 天` : '當天完成'}・期限第 ${o.deadline} 天・材料：${!b.material ? '客人帶刀來' : b.material === 'tama' ? '玉鋼或雜鋼' : MATERIAL_NAME[b.material]}${ok ? '' : '（缺）'}・${b.wood ? `薪柴約 ${b.wood} 綑` : `木炭約 ${b.charcoal} 袋`}</p></div>
+            <p>${cl.want}</p><p class="dim">最低 ${o.min} 分${o.req ? `・要求：${REQ_TEXT[o.req]}` : ''}・${b.days ? `約 ${b.days} 天` : '當天完成'}・期限第 ${o.deadline} 天・材料：${!b.material ? '客人帶刀來' : b.material === 'tama' ? '玉鋼或雜鋼' : MATERIAL_NAME[b.material]}${ok ? '' : '（缺）'}${b.wood ? `・薪柴約 ${b.wood} 綑` : ''}</p></div>
             <div class="hub-right"><b>${o.pay} 文</b><button class="btn primary" data-accept="${i}">接單</button></div></div>`;
         }).join('') || '<p class="dim">今天沒有訂單。休息一天看看。</p>';
         const locked = G.BLADES.filter((b) => b.enabled && !C.unlocked(b));
         if (locked.length) body += `<p class="dim">名聲 ${locked.map((b) => `${b.unlockRep} 解鎖「${b.name}」`).join('、')}。</p>`;
       } else if (this.tab === 'shop') {
-        body += ['bar', 'tama_low', 'tama_mid', 'tama_high', 'jia', 'charcoal', 'clay', 'wood'].map((k) => {
-          const n = k === 'charcoal' || k === 'wood' ? 10 : 1, price = C.PRICE[k] * n;
+        body += ['bar', 'tama_low', 'tama_mid', 'tama_high', 'jia', 'clay', 'wood'].map((k) => {
+          const n = k === 'wood' ? 10 : 1, price = C.PRICE[k] * n;
           return `<div class="hub-row"><div><h4>${MATERIAL_NAME[k]}${n > 1 ? ` ×${n}` : ''}</h4><p class="dim">庫存 ${Math.floor(d.inv[k])}${k === 'tama_low' ? '・便宜，但夾渣多' : k === 'tama_high' ? '・雜質最少' : ''}</p></div>
             <div class="hub-right"><b>${price} 文</b><button class="btn" data-buy="${k}" ${d.money < price ? 'disabled' : ''}>購買</button></div></div>`;
         }).join('');
@@ -273,7 +257,7 @@
           b.querySelectorAll('[data-tab]').forEach((el) => (el.onclick = () => { G.audio.ui(); this.tab = el.dataset.tab; this.show(); }));
           b.querySelectorAll('[data-accept]').forEach((el) => (el.onclick = () => { G.audio.ui(); C.accept(d.orders[+el.dataset.accept]); }));
           b.querySelectorAll('[data-buy]').forEach((el) => (el.onclick = () => {
-            const k = el.dataset.buy, n = k === 'charcoal' || k === 'wood' ? 10 : 1, price = C.PRICE[k] * n;
+            const k = el.dataset.buy, n = k === 'wood' ? 10 : 1, price = C.PRICE[k] * n;
             if (d.money < price) return;
             d.money -= price; d.inv[k] += n; C.save(); G.audio.ui(); this.show();
           }));
@@ -297,12 +281,12 @@
     render(ctx) { G.benchBg(ctx, 0.6); },
   };
 
-  // 工房模式下鍛造時，右上角顯示錢與木炭
+  // 工房模式下製作時，上方顯示錢與熟練度
   let last = '';
   C.hud = function () {
     const el = document.getElementById('career-bar'); if (!el) return;
     const on = G.S && G.S.mode === 'career';
-    const s = on ? `💰 ${C.data.money} 文　${G.curBlade().craft === 'pottery' ? `薪柴 ${Math.ceil(C.data.inv.wood)} 綑` : `木炭 ${Math.ceil(C.data.inv.charcoal)} 袋`}　敲打 Lv ${C.level('hammer')}・看火 Lv ${C.level('fire')}${G.S.order ? `　訂單：${client(G.S.order.client).name}（${G.S.order.min} 分以上）` : ''}` : G.S && G.S.mode === 'tutorial' ? '師傅的工房（新手教學）' : '';
+    const s = on ? `💰 ${C.data.money} 文　${G.curBlade().craft === 'pottery' ? `薪柴 ${Math.ceil(C.data.inv.wood)} 綑　` : ''}敲打 Lv ${C.level('hammer')}・看火 Lv ${C.level('fire')}${G.S.order ? `　訂單：${client(G.S.order.client).name}（${G.S.order.min} 分以上）` : ''}` : G.S && G.S.mode === 'tutorial' ? '師傅的工房（新手教學）' : '';
     if (s !== last) { last = s; el.textContent = s; el.style.display = s ? '' : 'none'; }
   };
 })(window.G);
