@@ -21,3 +21,8 @@
 - 加入大功能（例如新刀種、新一整段工序）時改用 `scripts/bump.sh minor`（次版號 +1、修訂號歸 0）。主版號與拿掉「demo」字樣要等使用者決定。
 - commit 訊息第一行開頭寫版本號，例如 `demo 0.1.2：修正教學框位置`。
 - 同時在 `CHANGELOG.md` 最上面加一行該版本的變更摘要。
+
+## 部署
+- push 到 main 會由 `.github/workflows/pages.yml` 自動部署到 GitHub Pages：https://nightsea324.github.io/forge-game/
+- 只公開 index.html、css、src、data（不含 test 與開發文件）；js/css 會自動加上 `?v=版本號` 避免瀏覽器快取舊檔。
+- 新增的頂層資料夾若遊戲要用到，記得加進 workflow 的 `cp` 那一行。

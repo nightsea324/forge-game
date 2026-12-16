@@ -2,6 +2,9 @@
 
 第一人稱 2.5D、知識型的日本刀鍛造遊戲。網頁原型，純靜態檔案，不需要建置。
 
+## 線上 Demo
+https://nightsea324.github.io/forge-game/ （push 到 main 後約 1 分鐘自動更新，版本號在畫面右下角）
+
 ## 執行
 ```
 python3 -m http.server 8765 --bind 127.0.0.1
