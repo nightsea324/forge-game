@@ -20,7 +20,7 @@
     tsumi: [
       { text: '鋼塊已經包好、塗好泥漿了。<br>按 <kbd>E</kbd> 把它放進<b>爐床</b>。', el: () => act('KeyE'), done: () => S('tsumi').piece.loc === 'fire' },
       { text: '<b>按住 <kbd>Space</kbd></b>（或按住按鈕）拉風箱送風，炭火會越來越熱。<br>注意看鋼的顏色：暗紅 → 紅 → 橙 → 黃。', el: () => act('bellows'), done: () => S('tsumi').piece.temp >= 1100 },
-      { text: '繼續加熱，直到變成<b>淡黃～白色</b>（熔接溫度，約 1250°C）。<br>右上角會顯示目前的顏色。<br>⚠ 別太久：冒出星形火花就是鋼在燃燒。', el: () => '#heat', done: () => S('tsumi').piece.temp >= 1250 },
+      { text: '繼續加熱，直到變成<b>淡黃～白色</b>（熔接溫度，約 1250°C）。<br>鋼的正上方會顯示目前的火色。<br>⚠ 別太久：冒出星形火花就是鋼在燃燒。', el: () => '#heat', done: () => S('tsumi').piece.temp >= 1250 },
       { text: '夠熱了！放開 Space，按 <kbd>E</kbd> 把鋼塊取出到<b>鐵砧</b>上。', el: () => act('KeyE'), done: () => S('tsumi').piece.loc === 'anvil' },
       { text: '趁還是白熱，<b>在鐵砧上點滑鼠</b>敲打，讓鋼片熔接在一起。', at: anvil, done: () => S('tsumi').weld >= 1 },
       { text: '很好！顏色一變暗（黃色以下）就熔接不上了：<br>按 <kbd>E</kbd> 放回爐床 → 送風加熱到白 → 取出再敲。<br>總共要成功敲 <b>8 下</b>（右邊「熔接進度」）。', el: () => '#status', done: () => S('tsumi').weld >= 8 },

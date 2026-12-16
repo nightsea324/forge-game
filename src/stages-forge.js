@@ -73,6 +73,29 @@
     R.drawForge(ctx, env, time);
     const lights = drawPiece(ctx) || [];
     R.drawLighting(ctx, env, lights, time);
+    drawHeatTag(ctx);
+  }
+
+  // 在鋼的正上方顯示火色（不用一直看右上角）
+  function drawHeatTag(ctx) {
+    const p = F.piece;
+    if (!p || p.noSim || p.temp == null) return;
+    const { H } = R.size();
+    let x, y;
+    if (p.loc === 'fire') { const r = R._coalRect; if (!r) return; x = r.x + r.w / 2; y = r.y - H * 0.05; }
+    else { const a = R.anvilPos(); x = a.x; y = a.y - H * 0.075; }
+    const txt = G.heatText(p.temp), c = G.heatColor(p.temp);
+    ctx.save();
+    ctx.font = '17px "Hiragino Mincho ProN", "Noto Serif TC", serif';
+    const w = ctx.measureText(txt).width + 46, h = 34;
+    ctx.fillStyle = 'rgba(14,10,8,0.82)'; R.roundRect(ctx, x - w / 2, y - h / 2, w, h, 6); ctx.fill();
+    ctx.strokeStyle = 'rgba(216,168,104,0.45)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = c[3] > 0 ? `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})` : '#151210';
+    ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = c[3] > 0 ? 12 : 0;
+    ctx.beginPath(); ctx.arc(x - w / 2 + 18, y, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#f3e9d8'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x - w / 2 + 34, y + 1);
+    ctx.restore();
   }
 
   // =====================================================
@@ -551,15 +574,6 @@
         return [{ x: r.x + r.w / 2, y: r.y, r: 300, t: p.temp }];
       }
       const L = this.layout(), Hh = L.H * WSCALE;
-      // 粉筆輪廓（目標）
-      ctx.save();
-      ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(235,230,215,0.55)'; ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      for (let k = 0; k <= 80; k++) { const u = k / 80, x = L.x0 + u * TARGET_LEN * L.W; let w = targetW(u) * tipK(u); ctx.lineTo(x, L.y + w * Hh); }
-      ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(L.x0, L.y); ctx.lineTo(L.x0 + TARGET_LEN * L.W, L.y); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
       // 鋼條
       ctx.beginPath(); ctx.moveTo(L.x0, L.y);
       let acc = L.x0;
@@ -578,6 +592,15 @@
       ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1; ctx.stroke();
       // 厚度側面
       ctx.fillStyle = col(0.7); ctx.fillRect(L.x0, L.y - 5, end - L.x0, 5);
+      // 粉筆輪廓（目標）：畫在鋼條上面，還沒敲到的地方也看得到
+      ctx.save();
+      ctx.setLineDash([7, 5]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 3; ctx.strokeStyle = 'rgba(245,240,225,0.9)';
+      ctx.beginPath();
+      for (let k = 0; k <= 80; k++) { const u = k / 80, x = L.x0 + u * TARGET_LEN * L.W; let w = targetW(u) * tipK(u); ctx.lineTo(x, L.y + w * Hh); }
+      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(L.x0, L.y); ctx.lineTo(L.x0 + TARGET_LEN * L.W, L.y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
       R.drawTongs(ctx, L.x0 + 4, L.y + Hh * 0.3);
       R.drawHammer(ctx, hammer.t >= 0 ? hammer.tx : (L.x0 + end) / 2, hammer.t >= 0 ? hammer.ty : L.y, hammer.value());
       return [{ x: (L.x0 + end) / 2, y: L.y, r: 420, t: p.temp }];

@@ -100,16 +100,19 @@
   $('btn-sound').onclick = () => { G.audio.enabled = !G.audio.enabled; $('btn-sound').textContent = '音：' + (G.audio.enabled ? '開' : '關'); G.audio.setBellows(false); };
 
   // 溫度讀數（只顯示顏色名；補助開啟時附近似溫度）
+  // 溫度文字：沒開補助時，看火熟練度越高看得越準
+  G.heatText = (temp) => {
+    const fs = G.skill ? G.skill('fire') : 0;
+    return G.opts.assist ? G.heatName(temp) + `　約 ${Math.round(temp / 10) * 10}°C`
+      : fs >= 0.8 ? G.heatName(temp) + `　約 ${Math.round(temp / 50) * 50}°C` : fs >= 0.4 ? G.heatName(temp) : '（用眼睛看）';
+  };
   ui.heat = (temp, label) => {
     const el = $('heat');
     if (temp == null) { el.style.display = 'none'; return; }
     el.style.display = 'flex';
     const c = G.heatColor(temp);
     const sw = c[3] > 0 ? `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})` : '#151210';
-    // 沒開補助時，看火熟練度越高看得越準
-    const fs = G.skill ? G.skill('fire') : 0;
-    const txt = G.opts.assist ? G.heatName(temp) + `　約 ${Math.round(temp / 10) * 10}°C`
-      : fs >= 0.8 ? G.heatName(temp) + `　約 ${Math.round(temp / 50) * 50}°C` : fs >= 0.4 ? G.heatName(temp) : '（用眼睛看）';
+    const txt = G.heatText(temp);
     el.innerHTML = `<i style="background:${sw}"></i><span>${label || '鋼'}：${txt}</span>`;
   };
 
