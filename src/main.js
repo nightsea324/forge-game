@@ -204,6 +204,7 @@
   }
 
   window.addEventListener('load', () => {
+    if ($('version')) $('version').textContent = G.VERSION || '';
     resize();
     // 除錯：#stage=fold 直接跳到某工序；#stage=fold&skip 會略過開場說明
     const m = location.hash.match(/stage=(\w+)/);

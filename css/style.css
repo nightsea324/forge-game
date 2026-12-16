@@ -137,3 +137,6 @@ table.score td:nth-child(2) { color: var(--dim); }
 .blade-choice.locked:hover { border-color: var(--line); background: none; }
 .blade-choice .soon { position: absolute; top: 10px; right: 10px; font-size: 11px; color: var(--dim); border: 1px solid var(--line); padding: 1px 6px; }
 .choice svg + h4 { margin-top: 8px; }
+
+/* 版本號 */
+#version { position: fixed; right: 10px; bottom: 6px; z-index: 5; font-size: 11px; color: var(--dim); opacity: 0.6; pointer-events: none; letter-spacing: 0.05em; }
