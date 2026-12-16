@@ -1,0 +1,244 @@
+// 工房（生涯模式）：天數、金錢、名聲、庫存、設備、熟練度、訂單。存在 localStorage
+(function (G) {
+  const ui = G.ui;
+  const KEY = 'forge-game.save.v1';
+  const C = (G.Career = {});
+
+  C.PRICE = { bar: 40, tama_low: 120, tama_mid: 220, tama_high: 380, jia: 160, charcoal: 8, charcoalRush: 20 };
+  C.UPGRADE = {
+    forge: [null, { lv: 2, cost: 600, name: '改良爐床', desc: '最高溫約 1400°C，熔接容易多了。' }, { lv: 3, cost: 1800, name: '大火床', desc: '最高溫約 1480°C，白熱也不費力。' }],
+    bellows: [null, { lv: 2, cost: 400, name: '箱式風箱', desc: '火力比皮囊穩定得多。' }, { lv: 3, cost: 1200, name: '大型箱式風箱', desc: '火力幾乎不會忽大忽小。' }],
+  };
+  const FORGE_NAME = ['', '小土爐', '改良爐床', '大火床'], BELLOWS_NAME = ['', '皮囊風箱', '箱式風箱', '大型箱式風箱'];
+  const MATERIAL_NAME = { bar: '現成鋼條', tama_low: '雜鋼', tama_mid: '玉鋼（二級）', tama_high: '玉鋼（一級）', jia: '熟鐵＋高碳鋼（一對份）', charcoal: '木炭（袋）' };
+  const TIER_REP = { kogatana: 3, tanto: 6, baat: 8, katana: 12 };
+
+  const CLIENTS = [
+    { id: 'farmer', name: '農夫', blades: ['kogatana'], want: '耐用就好，別太貴。', min: 40, payK: 0.85 },
+    { id: 'cook', name: '料理人', blades: ['kogatana', 'tanto'], want: '要鋒利：淬火要均勻，不能有沒燒硬的地方。', min: 55, payK: 1.1, req: 'quench' },
+    { id: 'kungfu', name: '武館師傅', blades: ['baat'], want: '兩把一定要配得一樣，左右手才同步。', min: 55, payK: 1.1, req: 'pair' },
+    { id: 'samurai', name: '武士', blades: ['tanto', 'katana'], want: '絕對不能有裂紋。', min: 60, payK: 1.2, req: 'nocrack' },
+    { id: 'collector', name: '收藏家', blades: ['tanto', 'baat', 'katana'], want: '只收高品質的作品。', min: 78, payK: 1.6 },
+  ];
+  const REQ_TEXT = { quench: '淬火均勻', pair: '雙刀配對', nocrack: '無裂紋' };
+
+  function fresh() {
+    return {
+      v: 1, day: 1, money: 300, rep: 0, tutorialDone: false, forge: 1, bellows: 1,
+      skills: { hammer: 10 }, inv: { charcoal: 20, bar: 1, tama_low: 0, tama_mid: 0, tama_high: 0, jia: 0 },
+      orders: [], active: null, seenTut: {}, made: 0, history: [],
+    };
+  }
+  C.load = function () {
+    try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.v === 1) { C.data = Object.assign(fresh(), d); return true; } } catch (e) { /* 沒有存檔 */ }
+    C.data = fresh(); return false;
+  };
+  C.save = function () { try { localStorage.setItem(KEY, JSON.stringify(C.data)); } catch (e) { /* 無法存檔時忽略 */ } };
+  C.hasSave = () => { try { return !!localStorage.getItem(KEY); } catch (e) { return false; } };
+  C.reset = function () { const seen = C.data.seenTut, tut = C.data.tutorialDone; C.data = fresh(); C.data.tutorialDone = tut; C.data.seenTut = seen; C.save(); };
+  C.load();
+
+  // ---------- 設備與熟練度 ----------
+  C.equip = function () {
+    if (!G.S || G.S.mode === 'tutorial') return { maxT: 1480, wob: 10 };
+    return { maxT: [0, 1300, 1400, 1480][C.data.forge], wob: [0, 90, 45, 15][C.data.bellows] };
+  };
+  C.skillUp = function (k, amt) {
+    if (!G.S || G.S.mode === 'tutorial') return;
+    const before = Math.floor(C.data.skills[k] / 20);
+    C.data.skills[k] = Math.min(100, C.data.skills[k] + amt * 0.12);
+    if (Math.floor(C.data.skills[k] / 20) > before) ui.toast(`敲打熟練度提升到 <b>Lv ${C.level(k)}</b>：落點更準、每一鎚更有效。`, 'good', 3000);
+  };
+  C.level = (k) => Math.floor(C.data.skills[k] / 20) + 1;
+  C.unlocked = (b) => b.enabled && C.data.rep >= (b.unlockRep || 0);
+
+  // 木炭：回傳是否還有炭
+  C.burn = function (amt) {
+    const inv = C.data.inv;
+    if (inv.charcoal <= 0) {
+      if (!C._outWarned) { C._outWarned = true; ui.toast('木炭燒光了，火快熄了！按 <kbd>C</kbd> 緊急補炭（比較貴）。', 'bad', 4000); }
+      return false;
+    }
+    inv.charcoal = Math.max(0, inv.charcoal - amt);
+    C._outWarned = false;
+    return true;
+  };
+  C.rushCharcoal = function () {
+    if (C.data.money < C.PRICE.charcoalRush) { ui.toast('錢不夠了。', 'bad', 1800); return; }
+    C.data.money -= C.PRICE.charcoalRush; C.data.inv.charcoal += 1; C.save();
+    ui.toast('跑去隔壁買了一袋木炭。', 'note', 1500);
+  };
+
+  // ---------- 訂單 ----------
+  C.genOrders = function () {
+    const d = C.data, avail = G.BLADES.filter((b) => C.unlocked(b) && b.flow);
+    const out = [];
+    for (let i = 0; i < 3; i++) {
+      // 越高級的刀越常出現
+      const pool = [];
+      avail.forEach((b, k) => { for (let n = 0; n <= k; n++) pool.push(b); });
+      const blade = pool[(Math.random() * pool.length) | 0];
+      const cs = CLIENTS.filter((c) => c.blades.includes(blade.id));
+      const cl = cs[(Math.random() * cs.length) | 0];
+      out.push({
+        id: d.day * 10 + i, client: cl.id, blade: blade.id, min: cl.min, req: cl.req || null,
+        pay: Math.round(blade.basePay * cl.payK * G.rand(0.9, 1.15) / 10) * 10,
+        deadline: d.day + blade.days + 2 + ((Math.random() * 3) | 0),
+      });
+    }
+    d.orders = out;
+  };
+  const client = (id) => CLIENTS.find((c) => c.id === id);
+  C.materialOk = function (b) {
+    const inv = C.data.inv;
+    if (b.material === 'tama') return inv.tama_low + inv.tama_mid + inv.tama_high > 0;
+    return inv[b.material] > 0;
+  };
+
+  C.accept = function (o) {
+    const b = G.blade(o.blade);
+    if (!C.materialOk(b)) { ui.toast(`沒有材料：需要「${b.material === 'tama' ? '玉鋼或雜鋼' : MATERIAL_NAME[b.material]}」。先到採購買。`, 'warn', 2800); return; }
+    if (C.data.inv.charcoal < b.charcoal * 0.5) ui.toast(`木炭只剩 ${Math.floor(C.data.inv.charcoal)} 袋，這把刀大約要 ${b.charcoal} 袋。`, 'warn', 3200);
+    const start = (grade) => {
+      const key = b.material === 'tama' ? 'tama_' + grade : b.material;
+      C.data.inv[key]--;
+      C.data.active = o; C.data.orders = C.data.orders.filter((x) => x !== o);
+      C.save();
+      G.newGame(b.id, { mode: 'career', order: o, grade });
+    };
+    if (b.material !== 'tama') { start('mid'); return; }
+    const inv = C.data.inv, opts = ['high', 'mid', 'low'].filter((g) => inv['tama_' + g] > 0);
+    if (opts.length === 1) { start(opts[0]); return; }
+    ui.card({
+      kicker: '選擇鋼材', title: '這把用哪一種鋼？',
+      body: '<p class="dim">等級越高，選鋼時夾渣的鋼片越少。</p>',
+      buttons: opts.map((g) => ({ label: `${MATERIAL_NAME['tama_' + g]}（庫存 ${inv['tama_' + g]}）`, primary: g === opts[0], onClick: () => start(g) })),
+    });
+  };
+
+  // 交貨：回傳結算說明
+  C.deliver = function (r) {
+    const d = C.data, S = G.S, o = d.active, b = G.blade(S.blade);
+    d.day += b.days; d.made++;
+    const lines = [];
+    let pay = 0, rep = 0;
+    if (!o) return '';
+    const cl = client(o.client);
+    const crack = S.quench && S.quench.crack;
+    let reqOk = true;
+    if (o.req === 'nocrack') reqOk = !crack;
+    if (o.req === 'quench') reqOk = !!S.quench && !S.quench.soft && !crack;
+    if (o.req === 'pair') reqOk = !!S.pair && S.pair.dw <= 6 && S.pair.db <= 0.3;
+    const late = d.day > o.deadline;
+    if (crack) {
+      pay = 20; rep = -2;
+      lines.push(`<p class="bad">刀裂了，沒辦法交貨。當廢鋼賣了 ${pay} 文。</p>`);
+    } else if (r.total >= o.min && reqOk) {
+      pay = Math.round(o.pay * (0.8 + 0.4 * (r.total - o.min) / Math.max(1, 100 - o.min)));
+      rep = TIER_REP[b.id] + (r.total >= 85 ? 3 : 0);
+      lines.push(`<p class="good">${cl.name}很滿意，付了 <b>${pay}</b> 文。</p>`);
+    } else {
+      pay = Math.round(o.pay * 0.3); rep = -3;
+      lines.push(`<p class="warn">${cl.name}不太滿意（${r.total < o.min ? `要求 ${o.min} 分以上` : `沒做到「${REQ_TEXT[o.req]}」`}），只肯付 ${pay} 文。</p>`);
+    }
+    if (late && !crack) { pay = Math.round(pay * 0.7); rep -= 2; lines.push('<p class="warn">晚交了，酬勞打七折、名聲也受影響。</p>'); }
+    const before = G.BLADES.filter((x) => C.unlocked(x)).map((x) => x.id);
+    d.money += pay; d.rep = Math.max(0, d.rep + rep);
+    lines.push(`<p>名聲 ${rep >= 0 ? '+' : ''}${rep}（現在 ${d.rep}）</p>`);
+    G.BLADES.filter((x) => C.unlocked(x) && !before.includes(x.id)).forEach((x) => lines.push(`<p class="good">🔓 名聲達到 ${x.unlockRep}，可以接「${x.name}」的訂單了！</p>`));
+    d.history.unshift({ day: d.day, blade: b.id, score: r.total, grade: r.grade, pay, client: o.client, mei: S.mei || '' });
+    d.history = d.history.slice(0, 30);
+    d.active = null;
+    C.genOrders();
+    C.save();
+    return lines.join('');
+  };
+
+  // ---------- 工房畫面 ----------
+  G.STAGES.workshop = {
+    enter() {
+      G.Blade.use('katana');
+      G.S = null;
+      ui.title('工房', '');
+      ui.objective('');
+      ui.actions([]); ui.status([]); ui.heat(null);
+      if (!C.data.orders.length) C.genOrders();
+      this.tab = this.tab || 'orders';
+      this.show();
+      if (!C.data.seenTut.workshop) {
+        C.data.seenTut.workshop = true; C.save();
+        ui.toast('這是你的工房。<br>① 在「訂單」接單（要有材料）<br>② 材料不夠就到「採購」買，也別忘了木炭<br>③ 賺了錢到「設備」升級爐床和風箱<br>名聲越高，越難的刀種就會解鎖。', 'note', 12000);
+      }
+    },
+    show() {
+      const d = C.data;
+      const tab = (id, name) => `<a class="hub-tab${this.tab === id ? ' on' : ''}" data-tab="${id}">${name}</a>`;
+      let body = `<div class="hub-stats">
+          <span>第 <b>${d.day}</b> 天</span><span>💰 <b>${d.money}</b> 文</span><span>名聲 <b>${d.rep}</b></span>
+          <span>敲打 Lv <b>${C.level('hammer')}</b></span><span>🔥 ${FORGE_NAME[d.forge]}・${BELLOWS_NAME[d.bellows]}</span><span>木炭 <b>${Math.floor(d.inv.charcoal)}</b> 袋</span>
+        </div><div class="hub-tabs">${tab('orders', '訂單')}${tab('shop', '採購')}${tab('upgrade', '設備')}${tab('log', '紀錄')}</div><div class="hub-body">`;
+      if (this.tab === 'orders') {
+        body += d.orders.map((o, i) => {
+          const b = G.blade(o.blade), cl = client(o.client), ok = C.materialOk(b);
+          return `<div class="hub-row"><div><h4>${b.name}　<small>${cl.name}</small></h4>
+            <p>${cl.want}</p><p class="dim">最低 ${o.min} 分${o.req ? `・要求：${REQ_TEXT[o.req]}` : ''}・約 ${b.days} 天・期限第 ${o.deadline} 天・材料：${b.material === 'tama' ? '玉鋼或雜鋼' : MATERIAL_NAME[b.material]}${ok ? '' : '（缺）'}・木炭約 ${b.charcoal} 袋</p></div>
+            <div class="hub-right"><b>${o.pay} 文</b><button class="btn primary" data-accept="${i}">接單</button></div></div>`;
+        }).join('') || '<p class="dim">今天沒有訂單。休息一天看看。</p>';
+        const locked = G.BLADES.filter((b) => b.enabled && !C.unlocked(b));
+        if (locked.length) body += `<p class="dim">名聲 ${locked.map((b) => `${b.unlockRep} 解鎖「${b.name}」`).join('、')}。</p>`;
+      } else if (this.tab === 'shop') {
+        body += ['bar', 'tama_low', 'tama_mid', 'tama_high', 'jia', 'charcoal'].map((k) => {
+          const n = k === 'charcoal' ? 10 : 1, price = C.PRICE[k] * n;
+          return `<div class="hub-row"><div><h4>${MATERIAL_NAME[k]}${n > 1 ? ` ×${n}` : ''}</h4><p class="dim">庫存 ${Math.floor(d.inv[k])}${k === 'tama_low' ? '・便宜，但夾渣多' : k === 'tama_high' ? '・雜質最少' : ''}</p></div>
+            <div class="hub-right"><b>${price} 文</b><button class="btn" data-buy="${k}" ${d.money < price ? 'disabled' : ''}>購買</button></div></div>`;
+        }).join('');
+      } else if (this.tab === 'upgrade') {
+        body += ['forge', 'bellows'].map((k) => {
+          const nxt = C.UPGRADE[k][d[k]];
+          const cur = (k === 'forge' ? FORGE_NAME : BELLOWS_NAME)[d[k]];
+          if (!nxt) return `<div class="hub-row"><div><h4>${cur}</h4><p class="dim">已經是最好的了。</p></div></div>`;
+          return `<div class="hub-row"><div><h4>${cur} → ${nxt.name}</h4><p>${nxt.desc}</p></div>
+            <div class="hub-right"><b>${nxt.cost} 文</b><button class="btn" data-up="${k}" ${d.money < nxt.cost ? 'disabled' : ''}>升級</button></div></div>`;
+        }).join('');
+        body += `<p class="dim">敲打熟練度 ${Math.floor(d.skills.hammer)} / 100（Lv ${C.level('hammer')}）：每一次有效的敲打都會累積。越熟練，落點越準、每一鎚效果越好、熔接越不會失手。</p>`;
+      } else {
+        body += d.history.length ? `<table class="score">${d.history.map((h) => `<tr><td>第 ${h.day} 天</td><td>${G.blade(h.blade).name}${h.mei ? `「${h.mei}」` : ''}</td><td>${h.grade}</td><td>${h.score}</td><td>${h.pay} 文</td></tr>`).join('')}</table>` : '<p class="dim">還沒有交過刀。</p>';
+      }
+      body += '</div>';
+      ui.card({
+        kicker: '我的工房', title: '鍛冶場', wide: true, body,
+        buttons: [
+          { label: '休息一天（換一批訂單）', keep: true, onClick: () => { d.day++; C.genOrders(); C.save(); this.show(); } },
+          { label: '自由鍛造（練習）', onClick: () => G.chooseBlade() },
+          { label: '回標題', onClick: () => G.goto('title') },
+        ],
+        mount: (b) => {
+          b.querySelectorAll('[data-tab]').forEach((el) => (el.onclick = () => { G.audio.ui(); this.tab = el.dataset.tab; this.show(); }));
+          b.querySelectorAll('[data-accept]').forEach((el) => (el.onclick = () => { G.audio.ui(); C.accept(d.orders[+el.dataset.accept]); }));
+          b.querySelectorAll('[data-buy]').forEach((el) => (el.onclick = () => {
+            const k = el.dataset.buy, n = k === 'charcoal' ? 10 : 1, price = C.PRICE[k] * n;
+            if (d.money < price) return;
+            d.money -= price; d.inv[k] += n; C.save(); G.audio.ui(); this.show();
+          }));
+          b.querySelectorAll('[data-up]').forEach((el) => (el.onclick = () => {
+            const k = el.dataset.up, nxt = C.UPGRADE[k][d[k]];
+            if (!nxt || d.money < nxt.cost) return;
+            d.money -= nxt.cost; d[k] = nxt.lv; C.save(); G.audio.strike(0.2);
+            ui.toast(`工房升級：<b>${nxt.name}</b>`, 'good', 2500); this.show();
+          }));
+        },
+      });
+    },
+    update() {},
+    render(ctx) { G.benchBg(ctx, 0.6); },
+  };
+
+  // 工房模式下鍛造時，右上角顯示錢與木炭
+  let last = '';
+  C.hud = function () {
+    const el = document.getElementById('career-bar'); if (!el) return;
+    const on = G.S && G.S.mode === 'career';
+    const s = on ? `💰 ${C.data.money} 文　木炭 ${Math.ceil(C.data.inv.charcoal)} 袋　敲打 Lv ${C.level('hammer')}${G.S.order ? `　訂單：${client(G.S.order.client).name}（${G.S.order.min} 分以上）` : ''}` : G.S && G.S.mode === 'tutorial' ? '師傅的工房（新手教學）' : '';
+    if (s !== last) { last = s; el.textContent = s; el.style.display = s ? '' : 'none'; }
+  };
+})(window.G);

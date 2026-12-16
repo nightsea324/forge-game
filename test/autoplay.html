@@ -23,6 +23,8 @@
 <script src="../src/stages-forge.js"></script>
 <script src="../src/stages-bench.js"></script>
 <script src="../src/stages-koshirae.js"></script>
+<script src="../src/stages-china.js"></script>
+<script src="../src/career.js"></script>
 <script src="../src/tutorial.js"></script>
 <script src="../src/main.js"></script>
 <script>
@@ -36,10 +38,33 @@ function step(name, fn) {
   try { fn(); G.ui.closeCard(); tick(); log('✓ ' + name); }
   catch (e) { log('✗ ' + name + '：' + e.message + '\n' + e.stack); throw e; }
 }
+// 依目前刀型把鋼條敲到目標形狀
+function shape(st) {
+  const T = G.hizukuriTarget(), P = G.Blade.P;
+  const tw = (u) => Math.min(0.95, G.Blade.widthAt(u) * 0.62 * P.hizuW);
+  for (let n = 0; n < 600 && st.length() < T; n++) {
+    const L = st.layout(); let acc = 0, best = -1, bi = 0;
+    for (let i = 0; i < 36; i++) { const u = (acc + L.lens[i] / 2) / T; const d = st.w[i] - tw(Math.min(u, 1)); if (d > best) { best = d; bi = i; } acc += L.lens[i]; }
+    st.piece.temp = 950; st.strike(bi, 0, 0);
+  }
+  st.cutTip(); st.finish();
+}
+function polish(st) {
+  const g = st.geom();
+  st.stones.forEach((s) => { st.pick(s); G.input.down = true; for (let i = 0; i < 60 && st.active; i++) st.pointerMove(g.x0 + g.len * 0.7, g.y0 + g.wid * 0.4, 200); });
+  G.input.down = false;
+  if (st.next !== st.stones.length) throw new Error('togi next ' + st.next);
+}
+function quench() {
+  const st = G.STAGES.yaki; st.pointerMove(innerWidth * 0.9); tick();
+  st.temps.fill(790); st.quench();
+  for (let i = 0; i < 140; i++) st.update(0.05);
+  tick();
+}
 function run() {
   try {
     step('newGame / 選鋼', () => {
-      G.newGame(); G.ui.closeCard(); G.tut.run('sort'); tick();
+      G.Career.reset(); G.newGame('katana', { mode: 'tutorial' }); G.ui.closeCard(); G.tut.run('sort'); tick();
       const st = G.STAGES.sort, right = { hi: 'kawa', lo: 'shin', slag: 'out' };
       st.sel = 0; st.tap();
       st.frags.forEach((f, i) => { st.sel = i; st.assign(right[f.type]); });
@@ -68,32 +93,19 @@ function run() {
     step('鋼材組合', () => { G.goto('tsukuri'); G.ui.closeCard(); G.STAGES.tsukuri.pick('kobuse'); });
     step('熱鍛塑形', () => {
       G.goto('hizukuri'); G.ui.closeCard();
-      const st = G.STAGES.hizukuri;
-      for (let n = 0; n < 400 && st.length() < 0.6; n++) {
-        // 找出比目標寬最多的段來敲
-        const L = st.layout(); let acc = 0, best = 0, bi = 0;
-        for (let i = 0; i < 36; i++) { const u = (acc + L.lens[i] / 2) / 0.6; const d = st.w[i] - G.Blade.widthAt(Math.min(u, 1)) * 0.62; if (d > best) { best = d; bi = i; } acc += L.lens[i]; }
-        st.piece.temp = 950; st.strike(bi, 0, 0);
-      }
-      st.cutTip(); st.finish();
+      const st = G.STAGES.hizukuri; shape(st);
       log('   profileScore=' + G.S.profileScore.toFixed(2) + ' hits=' + st.hits);
     });
     step('塗土', () => { G.goto('tsuchi'); G.ui.closeCard(); const st = G.STAGES.tsuchi; st.preset('gunome'); st.paint(innerWidth * 0.5, innerHeight * 0.4, false); st.finish(); log('   hamon=' + G.S.hamonInfo.type); });
     step('淬火', () => {
-      G.goto('yaki'); G.ui.closeCard();
-      const st = G.STAGES.yaki; st.pointerMove(innerWidth * 0.9); tick();
-      st.temps.fill(790); st.quench();
-      for (let i = 0; i < 140; i++) { st.update(0.05); }
-      tick();
+      G.goto('yaki'); G.ui.closeCard(); quench();
       log('   sori=' + G.S.sori.toFixed(2) + ' crack=' + G.S.quench.crack);
     });
     step('研磨', () => {
       G.goto('togi'); G.ui.closeCard();
-      const st = G.STAGES.togi, g = st.geom();
-      st.pick(G.STONES[3]); // 故意選錯一次
-      G.STONES.forEach((s) => { st.pick(s); G.input.down = true; for (let i = 0; i < 40 && st.active; i++) st.pointerMove(g.x0 + g.len * 0.6, g.y0 + g.wid * 0.4, 200); });
-      G.input.down = false;
-      if (st.next !== G.STONES.length) throw new Error('togi next ' + st.next);
+      const st = G.STAGES.togi;
+      st.pick(st.stones[3]); // 故意選錯一次
+      polish(st);
     });
     step('選刀種', () => {
       if (G.S.flow.join() !== G.blade('katana').flow.join()) throw new Error('flow');
@@ -136,6 +148,52 @@ function run() {
       G.goto('result');
       const r = G.STAGES.result.score();
       log('   ' + r.grade + ' ' + r.total + '点');
+      r.items.forEach((it) => log('     ' + it[0] + '：' + it[1] + ' → ' + Math.round(it[2] * 100)));
+    });
+    step('工房：小刀訂單', () => {
+      const C = G.Career, d = C.data;
+      d.tutorialDone = true; d.inv.bar = 1; const money0 = d.money;
+      G.goto('workshop'); G.ui.closeCard();
+      const o = { id: 1, client: 'farmer', blade: 'kogatana', min: 40, req: null, pay: 120, deadline: 99 };
+      d.orders = [o]; C.accept(o); G.ui.closeCard();
+      if (G.stageId !== 'hizukuri' || G.S.mode !== 'career') throw new Error('stage ' + G.stageId);
+      shape(G.STAGES.hizukuri); G.ui.closeCard(); G.nextStage(); G.ui.closeCard();
+      quench(); G.ui.closeCard(); G.nextStage(); G.ui.closeCard();
+      polish(G.STAGES.togi); G.ui.closeCard(); G.nextStage();
+      const r = G.STAGES.result.r;
+      log('   小刀 ' + r.grade + ' ' + r.total + '点　錢 ' + money0 + ' → ' + d.money + '　名聲 ' + d.rep + '　敲打 ' + d.skills.hammer.toFixed(1) + '　木炭 ' + d.inv.charcoal.toFixed(1));
+      if (d.money <= money0 && r.total >= 40) throw new Error('沒有付款');
+      if (d.active) throw new Error('訂單未結');
+    });
+    step('詠春八斬刀', () => {
+      G.newGame('baat', { mode: 'free' }); G.ui.closeCard();
+      const j = G.STAGES.jiagang; j.answer(0);
+      j.toggleFire(); tick(); j.toggleFire();
+      for (let i = 0; i < 40 && j.weld < 6; i++) { j.piece.temp = 1300; j.strike(); }
+      if (j.weld < 6) throw new Error('weld ' + j.weld);
+      G.ui.closeCard(); G.nextStage(); G.ui.closeCard();
+      shape(G.STAGES.hizukuri); G.ui.closeCard(); G.nextStage(); G.ui.closeCard();
+      quench(); G.ui.closeCard(); G.nextStage(); G.ui.closeCard();
+      const h = G.STAGES.huihuo; G.input.uiHold.bellows = true;
+      for (let i = 0; i < 400 && h.te < 236; i++) h.update(0.05);
+      G.input.uiHold.bellows = false; h.stop(); G.ui.closeCard();
+      log('   回火 刃口 ' + h.te.toFixed(0) + '°C 刀背 ' + h.ts.toFixed(0) + '°C score ' + G.S.temper.score.toFixed(2));
+      G.nextStage(); G.ui.closeCard(); polish(G.STAGES.togi); G.ui.closeCard(); G.nextStage(); G.ui.closeCard();
+      const hs = G.STAGES.hushou; hs.answer(1); G.ui.closeCard(); hs.pickMat('brass'); tick();
+      const cost = () => { const x = hs.diffs(); return Math.max(0, x.dw - 5) / 6 + Math.max(0, x.db - 0.25) / 0.3; };
+      for (let n = 0; n < 200 && cost() > 0; n++) {
+        let best = null;
+        [[0, true], [0, false], [1, true], [1, false]].forEach(([i, f]) => {
+          const save = hs.blades.map((b) => Object.assign({}, b)); hs.grind(i, f); const c = cost(); hs.blades = save;
+          if (!best || c < best.c) best = { i, f, c };
+        });
+        hs.grind(best.i, best.f);
+      }
+      hs.finish(); G.ui.closeCard();
+      log('   配對 重量差 ' + G.S.pair.dw.toFixed(1) + ' g 重心差 ' + G.S.pair.db.toFixed(2) + ' cm（磨 ' + hs.grinds + ' 次）');
+      G.nextStage();
+      const r = G.STAGES.result.r;
+      log('   八斬刀 ' + r.grade + ' ' + r.total + '点');
       r.items.forEach((it) => log('     ' + it[0] + '：' + it[1] + ' → ' + Math.round(it[2] * 100)));
     });
     log('ALL PASSED');

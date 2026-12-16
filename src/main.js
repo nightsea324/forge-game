@@ -123,15 +123,24 @@
   };
   // 顯示工序開場卡片
   G.intro = function (id, then) {
-    const it = G.STAGE_INTRO[id];
+    const it = G.introFor(id);
     it.know.forEach((k) => ui.learn(k, true));
     ui.card({
       kicker: '工序',
-      title: it.title,
+      title: G.stageTitle(id),
       body: `<p class="lead">${it.body}</p>${ui.knowHtml(it.know)}<p class="how">操作：${it.how}</p>`,
-      buttons: [{ label: '開始', primary: true, onClick: () => { then(); G.tut.run(id); } }],
+      buttons: [{ label: '開始', primary: true, onClick: () => { then(); G.tutStart(id); } }],
       wide: true,
     });
+  };
+  // 逐步教學：教學與自由模式每次都跑；工房裡每道工序只有第一次做時跑
+  G.tutStart = function (id) {
+    const key = G.curBlade().id + ':' + id;
+    if (G.S && G.S.mode === 'career' && G.Career) {
+      if (G.Career.data.seenTut[key] || G.Career.data.seenTut[id]) return;
+      G.Career.data.seenTut[key] = true; G.Career.save();
+    }
+    G.tut.run(id);
   };
 
   // ---------- 輸入 ----------
@@ -200,16 +209,18 @@
       G.R.drawParticles(ctx);
     }
     G.tut.update();
+    G.Career && G.Career.hud();
     requestAnimationFrame(frame);
   }
 
   window.addEventListener('load', () => {
-    if ($('version')) $('version').textContent = G.VERSION || '';
+    if ($('version')) { $('version').textContent = G.VERSION || ''; $('version').onclick = G.showChangelog; }
     resize();
     // 除錯：#stage=fold 直接跳到某工序；#stage=fold&skip 會略過開場說明
     const m = location.hash.match(/stage=(\w+)/);
     if (m && G.STAGES[m[1]]) {
-      G.newGame();
+      const bm = location.hash.match(/blade=(\w+)/), mm = location.hash.match(/mode=(\w+)/);
+      G.newGame(bm ? bm[1] : 'katana', { mode: mm ? mm[1] : 'free' });
       ui.closeCard();
       G.debugFill = () => {
         const S = G.S, t = G.STAGES.tsuchi;
@@ -219,12 +230,22 @@
         S.folds = 14; S.dirs = new Array(14).fill('十文字'); S.kawaCarbon = 0.68; S.impurity = 0.02;
         S.quench = { soft: 0, hot: 0, crack: false }; S.sori = 1.6; S.profileScore = 0.8; S.sortScore = 1; S.mei = '國光';
         S.construction = 'kobuse'; S.hada = '板目';
+        S.sori = 1.6 * G.Blade.P.soriK;
+        if (!S.flow.includes('tsuchi')) { S.hamon = null; S.hamonInfo = null; S.clay = null; }
+        if (S.blade === 'baat') { S.temper = { te: 240, ts: 300, score: 1 }; S.pair = { dw: 3, db: 0.1 }; S.pairScore = 1; S.guardMat = 'brass'; S.jiaScore = 1; S.kaiScore = 1; }
       };
-      if (['togi', 'yaki', 'mei', 'habaki', 'tsuba', 'tsuka', 'result'].includes(m[1])) G.debugFill();
-      if (/skip/.test(location.hash)) { const intro = G.intro; G.intro = (id, then) => { G.STAGE_INTRO[id].know.forEach((k) => ui.learn(k, true)); then(); G.tut.run(id); }; G.goto(m[1]); G.intro = intro; }
+      if (['togi', 'yaki', 'mei', 'habaki', 'tsuba', 'tsuka', 'huihuo', 'hushou', 'result'].includes(m[1])) G.debugFill();
+      if (/skip/.test(location.hash)) { const intro = G.intro; G.intro = (id, then) => { G.introFor(id).know.forEach((k) => ui.learn(k, true)); then(); G.tut.run(id); }; G.goto(m[1]); G.intro = intro; }
       else G.goto(m[1]);
     } else G.goto('title');
     requestAnimationFrame(frame);
   });
+  // 更新紀錄：讀 CHANGELOG.md 顯示在卡片裡
+  G.showChangelog = function () {
+    fetch('CHANGELOG.md', { cache: 'no-cache' }).then((r) => r.text()).then((md) => {
+      const html = md.split('\n').filter((l) => /^\s*- /.test(l)).map((l) => `<li class="${/^\s+-/.test(l) ? 'sub' : ''}">${l.replace(/^\s*- /, '').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</li>`).join('');
+      ui.card({ kicker: '更新紀錄', title: `目前版本：${G.VERSION}`, body: `<ul class="changelog">${html}</ul>`, buttons: [{ label: '關閉', primary: true }], wide: true });
+    }).catch(() => ui.toast('讀不到更新紀錄。', 'warn', 2000));
+  };
   G.size = () => ({ W, H });
 })(window.G);

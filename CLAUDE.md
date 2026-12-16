@@ -7,9 +7,12 @@
 - 啟動前先檢查 port 是否已被佔用：`lsof -i :8765`。已經在跑就直接沿用，不要再開一個。
 - 純靜態檔案，修改後瀏覽器重新整理即可，不需要重啟 server。
 
+## 設計
+- 遊戲設計與版本規劃寫在 `DESIGN.md`，新功能先對照它；設計有變動要一起更新。
+
 ## 測試
 - 自動通關測試：http://127.0.0.1:8765/test/autoplay.html （無頭執行：Chrome `--headless=new --dump-dom` 後讀 `<pre id="log">`，最後一行應為 ALL PASSED）
-- 跳關：`#stage=<id>&skip`
+- 跳關：`#stage=<id>&skip`，可加 `&blade=baat`（刀種）與 `&mode=career`
 
 ## 文字規則
 - 日文術語一律寫成「中文（日文）」，同一段文字只在第一次出現時加括號。新術語先加到 `data/knowledge.js` 的 `G.TERMS`。
@@ -20,9 +23,9 @@
 - **每次 commit 前**執行 `scripts/bump.sh`（修訂號 +1），把 `src/version.js` 一起 commit。
 - 加入大功能（例如新刀種、新一整段工序）時改用 `scripts/bump.sh minor`（次版號 +1、修訂號歸 0）。主版號與拿掉「demo」字樣要等使用者決定。
 - commit 訊息第一行開頭寫版本號，例如 `demo 0.1.2：修正教學框位置`。
-- 同時在 `CHANGELOG.md` 最上面加一行該版本的變更摘要。
+- **每次更新都要寫進 `CHANGELOG.md`**：最上面加一筆該版本，列出這次改了什麼（玩家看得懂的說法，大改可以用子項目）。遊戲內點右下角版本號會讀這個檔案顯示。
 
 ## 部署
 - push 到 main 會由 `.github/workflows/pages.yml` 自動部署到 GitHub Pages：https://nightsea324.github.io/forge-game/
-- 只公開 index.html、css、src、data（不含 test 與開發文件）；js/css 會自動加上 `?v=版本號` 避免瀏覽器快取舊檔。
+- 只公開 index.html、css、src、data、CHANGELOG.md（不含 test 與開發文件）；js/css 會自動加上 `?v=版本號` 避免瀏覽器快取舊檔。
 - 新增的頂層資料夾若遊戲要用到，記得加進 workflow 的 `cp` 那一行。

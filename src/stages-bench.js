@@ -75,7 +75,7 @@
       });
       this.sel = -1; this.tapped = false;
       R.cam.tx = 0;
-      ui.title('第一道工序　水冷壓片（水へし）・敲碎分片（小割り）', '');
+      ui.title(G.stageTitle('sort'), '');
       G.intro('sort', () => ui.objective('點選鋼片看斷面 → 分到「外層鋼（皮鉄）」「芯鋼（心鉄）」或「剔除」。可以按 T 用小鎚敲敲看。'));
       this.setActions();
     },
@@ -138,7 +138,7 @@
         kicker: '分選（選別）結果',
         title: `正確 ${correct} / ${F.length}`,
         body: `<p>${notes.join('</p><p>')}</p><p>外層鋼（皮鉄）推定碳含量：<b>${S.kawaCarbon.toFixed(2)}%</b>　芯鋼（心鉄）：<b>${S.shinCarbon.toFixed(2)}%</b></p>`,
-        buttons: [{ label: '下一步：堆疊熔接（積み沸かし）', primary: true, onClick: () => G.nextStage() }],
+        buttons: [{ label: G.nextLabel(), primary: true, onClick: () => G.nextStage() }],
       });
     },
     update() {},
@@ -197,7 +197,7 @@
   };
   G.STAGES.tsukuri = {
     enter() {
-      ui.title('第四道工序　鋼材組合（造り込み）', '');
+      ui.title(G.stageTitle('tsukuri'), '');
       ui.actions([]);
       G.intro('tsukuri', () => this.choose());
     },
@@ -231,7 +231,7 @@
         kicker: '鋼材組合（造り込み）',
         title: name,
         body: `<p>${text}</p>`,
-        buttons: [{ label: '下一步：拉長成條（素延べ）・熱鍛塑形（火造り）', primary: true, onClick: () => G.nextStage() }],
+        buttons: [{ label: G.nextLabel(), primary: true, onClick: () => G.nextStage() }],
       });
     },
     update() {},
@@ -249,7 +249,7 @@
       this.clay = { grid: new Float32Array(CC * CR), cols: CC, rows: CR };
       this.brush = 1.6;
       this.painting = false; this.touched = false; this.painted = 0;
-      ui.title('第六道工序　塗土（土置き）', '');
+      ui.title(G.stageTitle('tsuchi'), '');
       G.intro('tsuchi', () => ui.objective('在刀身上塗厚土（左鍵）。虛線＝預想的刃紋（刃文）。刃口要留薄，刀背要塗厚。'));
       ui.actions([
         { label: '範例：直線刃紋（直刃）', id: 'preset-suguha', onClick: () => this.preset('suguha') },
@@ -311,7 +311,7 @@
         kicker: '塗土（土置き）',
         title: `預想刃紋（刃文）：${G.t(info.type)}`,
         body: notes.join('') + `<p>土乾了之後，就等夜裡淬火（焼き入れ）。</p>`,
-        buttons: [{ label: '下一步：淬火（焼き入れ）', primary: true, onClick: () => G.nextStage() }],
+        buttons: [{ label: G.nextLabel(), primary: true, onClick: () => G.nextStage() }],
       });
     },
     update() {
@@ -360,15 +360,19 @@
     uchigumori: { scale: 0, rough: 0.14, lustre: 0.2, hamonVis: 0.55, hadaVis: 0.35 },
     hazuya: { scale: 0, rough: 0.05, lustre: 0.35, hamonVis: 0.85, hadaVis: 0.8 },
     nugui: { scale: 0, rough: 0, lustre: 1, hamonVis: 1, hadaVis: 1 },
+    cn_cu: { scale: 0, rough: 0.85, lustre: 0, hamonVis: 0, hadaVis: 0 },
+    cn_zhong: { scale: 0, rough: 0.35, lustre: 0.25, hamonVis: 0, hadaVis: 0.05 },
+    cn_xi: { scale: 0, rough: 0.04, lustre: 0.8, hamonVis: 0.3, hadaVis: 0.25 },
   };
   G.STAGES.togi = {
     enter() {
       this.next = 0; this.active = null; this.progress = 0;
       this.from = { scale: 1, rough: 1, lustre: 0, hamonVis: 0, hadaVis: 0 };
       this.state = Object.assign({}, this.from);
-      this.rack = G.shuffle(G.STONES.slice());
+      this.stones = G.stonesFor();
+      this.rack = G.shuffle(this.stones.slice());
       this.wrong = 0;
-      ui.title('第八道工序　研磨（研ぎ）', '');
+      ui.title(G.stageTitle('togi'), '');
       G.intro('togi', () => ui.objective('從下方砥石架選出下一顆該用的砥石（由粗到細）。'));
       this.setActions();
       const S = G.S;
@@ -380,7 +384,7 @@
     },
     setActions() {
       ui.actions(this.rack.map((st) => {
-        const idx = G.STONES.indexOf(st);
+        const idx = this.stones.indexOf(st);
         return {
           label: st.name, sub: st.grit, cls: 'stone' + (idx < this.next ? ' used' : ''),
           active: this.active === st, disabled: idx < this.next,
@@ -389,7 +393,7 @@
       }));
     },
     pick(st) {
-      const idx = G.STONES.indexOf(st);
+      const idx = this.stones.indexOf(st);
       if (this.active) { ui.toast(`先把「${this.active.name}」研完。`, 'warn', 1800); return; }
       if (idx === this.next) {
         this.active = st; this.progress = 0;
@@ -398,7 +402,7 @@
       } else {
         G.S.polishMistakes++;
         this.wrong++;
-        const exp = G.STONES[this.next];
+        const exp = this.stones[this.next];
         let msg = idx > this.next
           ? `「${st.name}」太細了。上一道的粗傷痕還在，細砥石磨不掉——會一直留在刀身上。`
           : `「${st.name}」比現在的砥石粗，會把剛研細的面又刮粗。`;
@@ -425,12 +429,12 @@
       this.active = null; this.next++;
       if (st.id === 'uchigumori') ui.toast('刃紋（刃文）開始泛白浮現了。', 'good', 2500);
       if (st.id === 'hazuya') ui.toast(`鋼面紋理（地肌）出現了——是「${G.t(G.S.hada)}」。`, 'good', 3000);
-      if (this.next >= G.STONES.length) {
+      if (this.next >= this.stones.length) {
         ui.card({
           kicker: '研磨完成（研ぎ上がり）',
           title: '研磨完成',
-          body: `<p>刃紋（刃文）與鋼面紋理（地肌）都清楚地浮現出來了。${G.S.polishMistakes ? `選錯砥石 ${G.S.polishMistakes} 次。` : '砥石的順序完全正確。'}</p>`,
-          buttons: [{ label: '下一步：刻銘（銘切り）', primary: true, onClick: () => G.nextStage() }],
+          body: `<p>${G.S.hamon ? '刃紋（刃文）與鋼面紋理（地肌）都清楚地浮現出來了。' : '黑皮磨掉了，刃口也磨利了。'}${G.S.polishMistakes ? `選錯砥石 ${G.S.polishMistakes} 次。` : '砥石的順序完全正確。'}</p>`,
+          buttons: [{ label: G.nextLabel(), primary: true, onClick: () => G.nextStage() }],
         });
       } else ui.objective('選下一顆砥石。');
       this.setActions();
@@ -439,7 +443,7 @@
       ui.status([
         ['目前砥石', this.active ? this.active.name : '—'],
         ['進度', this.active ? `${Math.round(this.progress * 100)}%` : '—'],
-        ['已完成', `${this.next} / ${G.STONES.length}`],
+        ['已完成', `${this.next} / ${this.stones.length}`],
       ]);
     },
     render(ctx) {
@@ -463,7 +467,7 @@
   // =====================================================
   G.STAGES.mei = {
     enter() {
-      ui.title('第九道工序　刻銘（銘切り）', '');
+      ui.title(G.stageTitle('mei'), '');
       ui.actions([]);
       G.intro('mei', () => this.ask());
     },
@@ -488,18 +492,33 @@
       ui.title('鑑定', '');
       ui.actions([]);
       ui.status([]);
-      const S = G.S, r = this.score();
+      const S = G.S, r = this.score(), b = G.curBlade();
+      this.r = r;
       const rows = r.items.map((it) => `<tr><td>${it[0]}</td><td>${it[1]}</td><td class="${it[2] >= 0.75 ? 'good' : it[2] >= 0.45 ? 'warn' : 'bad'}">${Math.round(it[2] * 100)}</td></tr>`).join('');
+      const desc = [S.mei ? `銘「${S.mei}」` : b.name, S.hamonInfo ? G.t(S.hada) : '', S.hamonInfo ? G.t(S.hamonInfo.type) : '',
+        G.Blade.P.soriK > 0.5 ? `弧度（反り） ${S.sori.toFixed(1)} cm` : '', S.construction ? G.t({ kobuse: '甲伏せ', honsanmai: '本三枚', maru: '丸鍛え' }[S.construction]) : '',
+        S.temper ? `回火：刃口${G.temperColor(S.temper.te).name}・刀背${G.temperColor(S.temper.ts).name}` : ''].filter(Boolean).join('・');
+      let settle = '', buttons;
+      if (S.mode === 'career') {
+        settle = G.Career.deliver(r);
+        buttons = [{ label: '回工房', primary: true, onClick: () => G.goto('workshop') }];
+      } else if (S.mode === 'tutorial') {
+        settle = '<p class="good">師傅：「全部的工序你都看過一遍了。不過這是我的火爐、我的鋼。你的工房要從小刀開始——先把火候練熟。」</p>';
+        buttons = [{ label: '出師！開設自己的工房', primary: true, onClick: () => { G.Career.data.tutorialDone = true; G.Career.save(); G.goto('workshop'); } }];
+      } else {
+        buttons = [{ label: '再鍛一振', primary: true, onClick: () => G.chooseBlade() }, { label: '回標題', onClick: () => G.goto('title') }];
+      }
       ui.card({
         kicker: '鑑定書',
         title: `${r.grade}　—　${r.total} 点`,
         wide: true,
         body: `<canvas id="final-blade" width="900" height="200"></canvas>
-          <p class="center">銘「${S.mei}」　${G.t(S.hada)}・${S.hamonInfo ? G.t(S.hamonInfo.type) : ''}・弧度（反り） ${S.sori.toFixed(1)} cm・${G.t({ kobuse: '甲伏せ', honsanmai: '本三枚', maru: '丸鍛え' }[S.construction] || '')}</p>
+          <p class="center">${desc}</p>
+          ${settle}
           <table class="score">${rows}</table>
           <p class="dim">鍛冶筆記（鍛冶帳）記錄了 ${G.learned.length} / ${Object.keys(G.KNOW).length} 項知識（Tab 查看）。</p>`,
-        mount: (b) => setTimeout(() => this.drawFinal(b.querySelector('canvas')), 30),
-        buttons: [{ label: '再鍛一振', primary: true, onClick: () => G.chooseBlade() }],
+        mount: (bd) => setTimeout(() => this.drawFinal(bd.querySelector('canvas')), 30),
+        buttons,
       });
     },
     drawFinal(cv) {
@@ -507,9 +526,18 @@
       const dpr = 2; cv.width = 900 * dpr; cv.height = 200 * dpr; x.scale(dpr, dpr);
       const g0 = x.createLinearGradient(0, 0, 0, 200); g0.addColorStop(0, '#1a1613'); g0.addColorStop(1, '#0d0b09');
       x.fillStyle = g0; x.fillRect(0, 0, 900, 200);
-      const g = B.geom(40, 95, 830, 58, S.sori * 830 / 70);
+      const polish = { scale: 0, rough: 0, lustre: 1, hamonVis: 1, hadaVis: 1 };
+      if (S.blade === 'baat') {
+        [55, 125].forEach((y) => {
+          const g = B.geom(150, y, 1000, 26, 0);
+          B.draw(x, g, { polish: { scale: 0, rough: 0.04, lustre: 0.8, hamonVis: 0.3, hadaVis: 0.25 } });
+          G.Kosh.drawBaat(x, g, S.guardMat || 'brass');
+        });
+        return;
+      }
+      const P = G.Blade.P, len = 830, g = B.geom(40 + (1 - P.disp) * 830 * 0.5, 95 - 20 * (P.widK - 1) * P.disp, len, 58, S.sori * len / 70);
       const k = S.k || {}, fitted = k.tsukaScore != null;
-      B.draw(x, g, { polish: { scale: 0, rough: 0, lustre: 1, hamonVis: 1, hadaVis: 1 }, hamon: S.hamon, hada: S.hada, folds: S.folds, mei: fitted ? '' : S.mei });
+      B.draw(x, g, { polish, hamon: S.hamon, hada: S.hada, folds: S.folds, mei: fitted ? '' : S.mei });
       if (fitted) G.Kosh.draw(x, g, { habaki: true, seppa1: true, tsuba: true, seppa2: true, tsuka: true }, k);
       if (S.quench && S.quench.crack) {
         const p = g.at(0.6, 1);
@@ -517,22 +545,28 @@
       }
     },
     score() {
-      const S = G.S, c = S.kawaCarbon, f = S.folds;
+      const S = G.S, c = S.kawaCarbon, f = S.folds, flow = S.flow || [];
+      const has = (id) => flow.includes(id);
       const imp = S.impurity;
       const fl = S.flaws.weld + S.flaws.crack + S.flaws.oxide + S.flaws.burn;
       const hi = S.hamonInfo || { min: 0.3, max: 0.3 };
       const q = S.quench || { soft: 0, hot: 0, crack: false };
-      const items = [
-        ['選鋼', S.sortScore >= 0.99 ? '完全正確' : `${Math.round(S.sortScore * 12)} / 12`, S.sortScore, 10],
-        ['外層鋼（皮鉄）的碳含量', `${c.toFixed(2)}%（理想約 0.6～0.75）`, 1 - G.clamp(Math.abs(c - 0.67) / 0.3, 0, 1), 15],
-        ['折返次數', `${f} 次`, f >= 12 && f <= 16 ? 1 : f < 12 ? f / 12 : Math.max(0, 1 - (f - 16) / 8), 10],
-        ['雜質殘留', imp < 0.05 ? '幾乎沒有' : imp < 0.15 ? '少' : '多', 1 - G.clamp(imp * 4, 0, 1), 10],
-        ['鍛造瑕疵（裂紋、熔接不良、氧化、過燒）', fl < 0.05 ? '無' : fl < 0.25 ? '輕微' : '明顯', 1 - G.clamp(fl * 1.5, 0, 1), 15],
-        ['刀形（熱鍛塑形）', '', S.profileScore, 10],
-        ['刃紋（刃文）的位置', hi.type ? G.t(hi.type) : '', 1 - (hi.min < 0.08 ? 0.5 : 0) - (hi.max > 0.62 ? 0.4 : 0), 10],
-        ['淬火（焼き入れ）', q.crack ? '淬火裂紋' : q.soft ? '淬火不均' : q.hot ? '過熱' : '良好', q.crack ? 0 : G.clamp(1 - q.soft * 0.12 - q.hot * 0.06, 0, 1), 15],
-        ['研磨（研ぎ）', S.polishMistakes ? `選錯 ${S.polishMistakes} 次` : '完美', G.clamp(1 - S.polishMistakes * 0.15, 0, 1), 5],
-      ];
+      const items = [];
+      const add = (cond, it) => { if (cond) items.push(it); };
+      add(has('sort'), ['選鋼', S.sortScore >= 0.99 ? '完全正確' : `${Math.round(S.sortScore * 12)} / 12`, S.sortScore, 10]);
+      add(has('fold'), ['外層鋼（皮鉄）的碳含量', `${c.toFixed(2)}%（理想約 0.6～0.75）`, 1 - G.clamp(Math.abs(c - 0.67) / 0.3, 0, 1), 15]);
+      add(has('fold'), ['折返次數', `${f} 次`, f >= 12 && f <= 16 ? 1 : f < 12 ? f / 12 : Math.max(0, 1 - (f - 16) / 8), 10]);
+      add(has('sort'), ['雜質殘留', imp < 0.05 ? '幾乎沒有' : imp < 0.15 ? '少' : '多', 1 - G.clamp(imp * 4, 0, 1), 10]);
+      add(has('jiagang'), ['夾鋼構造', S.jiaScore >= 1 ? '鋼在中間，正確' : '疊法有誤', S.jiaScore == null ? 1 : S.jiaScore, 10]);
+      items.push(['鍛造瑕疵（裂紋、熔接不良、氧化、過燒）', fl < 0.05 ? '無' : fl < 0.25 ? '輕微' : '明顯', 1 - G.clamp(fl * 1.5, 0, 1), 15]);
+      add(has('hizukuri'), ['刀形（熱鍛塑形）', '', S.profileScore, has('fold') ? 10 : 25]);
+      add(has('tsuchi'), ['刃紋（刃文）的位置', hi.type ? G.t(hi.type) : '', 1 - (hi.min < 0.08 ? 0.5 : 0) - (hi.max > 0.62 ? 0.4 : 0), 10]);
+      add(has('yaki'), ['淬火', q.crack ? '淬火裂紋' : q.soft ? '淬火不均' : q.hot ? '過熱' : '良好', q.crack ? 0 : G.clamp(1 - q.soft * 0.12 - q.hot * 0.06, 0, 1), has('fold') ? 15 : 25]);
+      add(has('huihuo'), ['回火', S.temper ? `刃口${G.temperColor(S.temper.te).name}・刀背${G.temperColor(S.temper.ts).name}` : '', S.temper ? S.temper.score : 0, 15]);
+      add(has('togi'), ['研磨', S.polishMistakes ? `選錯 ${S.polishMistakes} 次` : '完美', G.clamp(1 - S.polishMistakes * 0.15, 0, 1), has('fold') ? 5 : 15]);
+      add(has('hushou'), ['開刃範圍', S.kaiScore >= 1 ? '護手前一段不開刃' : '有誤', S.kaiScore == null ? 1 : S.kaiScore, 5]);
+      add(has('hushou'), ['護手', { brass: '黃銅', iron: '鐵' }[S.guardMat] || '', S.guardScore == null ? 1 : S.guardScore, 5]);
+      add(has('hushou'), ['雙刀配對', S.pair ? `重量差 ${S.pair.dw.toFixed(0)} g・重心差 ${S.pair.db.toFixed(2)} cm` : '', S.pairScore || 0, 15]);
       // 刀裝（拵）：有做才計分
       const k = S.k || {};
       if (k.habakiScore != null) items.push(['刀鎺（鎺）', k.habakiFit >= 0.55 && k.habakiFit <= 0.78 ? '鬆緊剛好' : k.habakiFit < 0.55 ? '偏鬆' : '偏緊', k.habakiScore, 4]);
@@ -545,12 +579,12 @@
       const wsum = items.reduce((a, it) => a + it[3], 0);
       let total = Math.round(items.reduce((a, it) => a + G.clamp(it[2], 0, 1) * it[3], 0) / wsum * 100);
       let grade;
-      if (q.crack) { total = Math.min(total, 30); grade = '失敗之作——淬火裂紋（焼き割れ）'; }
+      if (q.crack) { total = Math.min(total, 30); grade = '失敗之作——淬火裂紋'; }
       else if (total >= 90) grade = '名刀';
-      else if (total >= 75) grade = '利刃（業物）';
-      else if (total >= 60) grade = '良匠之作（良工の一振）';
-      else if (total >= 40) grade = '量產刀（数打ち物）';
-      else grade = '鈍刀（なまくら）';
+      else if (total >= 75) grade = '利刃';
+      else if (total >= 60) grade = '良匠之作';
+      else if (total >= 40) grade = '量產品';
+      else grade = '鈍刀';
       return { items: items.map((it) => [it[0], it[1], G.clamp(it[2], 0, 1)]), total, grade };
     },
     update() {},

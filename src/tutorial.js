@@ -39,7 +39,7 @@
       { text: '鐵砧上的<b>白色虛線</b>是目標刀形（左邊窄的是刀莖，右邊是刀尖）。<br>現在鋼條又短又寬。', at: () => { const L = S('hizukuri').layout(); return { x: L.x0 + L.W * 0.3, y: L.y + 20, r: L.W * 0.32 }; }, next: true },
       { text: '<b>點擊鋼條上比虛線寬的地方</b>敲打。<br>敲哪裡，哪裡就變窄、整條變長。', at: anvil, done: () => (S('hizukuri').hits || 0) >= 4 },
       { text: '顏色變暗紅就按 <kbd>E</kbd> 回爐床，送風加熱到<b>櫻桃紅～橙</b>再拿出來。<br>（塑形不需要像熔接那麼熱）', el: () => act('KeyE'), done: () => S('hizukuri').piece.loc === 'fire' },
-      { text: '加熱好了按 <kbd>E</kbd> 取出，繼續敲。讓鋼條沿著虛線變長、變窄。<br>右邊「長度」到 <b>93% 以上</b>就能切出刀尖。', el: () => '#status', done: () => S('hizukuri').length() >= 0.6 * 0.93 },
+      { text: '加熱好了按 <kbd>E</kbd> 取出，繼續敲。讓鋼條沿著虛線變長、變窄。<br>右邊「長度」到 <b>93% 以上</b>就能切出刀尖。', el: () => '#status', done: () => S('hizukuri').length() >= G.hizukuriTarget() * 0.93 },
       { text: '夠長了！按 <kbd>K</kbd> 切出<b>刀尖</b>。', el: () => act('KeyK'), done: () => S('hizukuri').kissaki },
       { text: '還可以再修整寬度（看「輪廓吻合」分數）。滿意了就按「塑形完成」。', el: () => act('done') },
     ],
@@ -59,7 +59,23 @@
       { text: '研磨要<b>由粗到細</b>。每顆砥石下方標著粒度（數字越小越粗）。<br>先找出<b>最粗</b>的那一顆。', el: () => '#actions', done: () => !!S('togi').active },
       { text: '<b>在刀身上按住左鍵，左右來回拖曳</b>研磨。<br>右邊會顯示進度。', at: () => { const g = S('togi').geom(); return { x: g.x0 + g.len * 0.6, y: g.y0 + g.wid * 0.4, r: g.wid * 1.2 }; }, done: () => S('togi').next >= 1 },
       { text: '黑皮磨掉了！接下來依序選<b>下一顆更細的</b>砥石，重複研磨。<br>選錯會有提示。', el: () => '#actions', done: () => S('togi').next >= 3 },
-      { text: '很好，繼續到最後。用到「極細磨石（内曇砥）」後，刃紋會開始浮現。', done: () => S('togi').next >= G.STONES.length },
+      { text: '很好，繼續到最後。用到「極細磨石（内曇砥）」後，刃紋會開始浮現。', done: () => S('togi').next >= S('togi').stones.length },
+    ],
+    jiagang: [
+      { text: '鋼條已經疊好了。<br>按 <kbd>E</kbd> 把它放進<b>爐床</b>。', el: () => act('KeyE'), done: () => S('jiagang').piece.loc === 'fire' },
+      { text: '<b>按住 <kbd>Space</kbd></b> 拉風箱送風，加熱到<b>淡黃～白色</b>（熔接溫度）。<br>⚠ 冒出星形火花就是鋼在燃燒。', el: () => act('bellows'), done: () => S('jiagang').piece.temp >= 1230 },
+      { text: '夠熱了！按 <kbd>E</kbd> 取出到鐵砧上。', el: () => act('KeyE'), done: () => S('jiagang').piece.loc === 'anvil' },
+      { text: '趁白熱<b>在鐵砧上點擊</b>敲打。顏色變暗就放回去加熱。<br>總共要成功敲 <b>6 下</b>。', at: anvil, done: () => S('jiagang').weld >= 6 },
+    ],
+    huihuo: [
+      { text: '刀背下面是一根燒紅的鐵條。<b>按住 <kbd>Space</kbd></b> 加熱，熱會從刀背慢慢傳到刃口。', el: () => act('bellows'), done: () => S('huihuo').ts > 200 },
+      { text: '看刀面出現的<b>回火色</b>：淡黃 → 稻草黃 → 金褐 → 褐 → 紫 → 藍。<br>下面有色票可以對照。刀背的顏色會比刃口先變。', at: () => { const { W, H } = R.size(); return { x: W * 0.37, y: H * 0.74, r: W * 0.27 }; }, next: true },
+      { text: '刃口到<b>黃～褐</b>、刀背到<b>藍</b>的時候，按 <kbd>Q</kbd> 入水停住。<br>放開 Space 顏色還會慢慢往前推進，要提早一點。', el: () => act('KeyQ'), done: () => S('huihuo').phase !== 'heat' },
+    ],
+    hushou: [
+      { text: '兩把刀放在一起：<b>▼</b> 是各自的重心，下面的天平顯示重量差。', at: () => { const { W, H } = R.size(); return { x: W * 0.5, y: H * 0.84, r: 110 }; }, next: true },
+      { text: '磨<b>前段</b>（離護手遠）會讓重心往手邊移；磨<b>後段</b>會讓重心往前移。兩種都會減輕重量。<br>先磨比較重的那一把。', el: () => '#actions', done: () => S('hushou').grinds >= 3 },
+      { text: '看右邊：<b>重量差 6 g 以內、重心差 0.3 cm 以內</b>都變綠色，就按「配對完成」。', el: () => '#status' },
     ],
     habaki: [
       { text: '刀鎺（鎺）剛套上，還很鬆，和刀肩（区）之間有縫。<br>按 <kbd>H</kbd> 用小鎚<b>敲緊</b>。', el: () => act('KeyH'), done: () => S('habaki').hits >= 1 },

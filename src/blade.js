@@ -1,19 +1,32 @@
 // 刀身渲染：形狀（反り）、地肌、刃文、研磨狀態、焼刃土、發光
 (function (G) {
   const B = (G.Blade = {});
-  const NAKAGO = 0.22; // 茎所佔比例
-  B.NAKAGO = NAKAGO;
+  // 刀型參數。nakago：刀莖（茎）比例；tip：刀尖開始的位置；tipShape：kissaki（日本刀）或 clip（刀背下收，八斬刀）
+  // disp：畫面上的長度比例；widK：寬度倍率；soriK：淬火弧度倍率；hizuW：熱鍛塑形目標寬度倍率；shinogi：有無稜線（鎬筋）
+  B.PROFILES = {
+    katana: { nakago: 0.22, tip: 0.93, tipShape: 'kissaki', disp: 1, widK: 1, soriK: 1, hizuW: 1, shinogi: true, lenCm: 90,
+      width: (s, n, t) => (s < n ? G.lerp(0.5, 0.66, s / n) : s < t ? G.lerp(1, 0.68, (s - n) / (t - n)) : 0.68) },
+    tanto: { nakago: 0.3, tip: 0.9, tipShape: 'kissaki', disp: 0.62, widK: 1.5, soriK: 0.12, hizuW: 1.1, shinogi: false, lenCm: 40,
+      width: (s, n, t) => (s < n ? G.lerp(0.55, 0.72, s / n) : s < t ? G.lerp(1, 0.84, (s - n) / (t - n)) : 0.84) },
+    kogatana: { nakago: 0.38, tip: 0.86, tipShape: 'kissaki', disp: 0.5, widK: 1.7, soriK: 0, hizuW: 1.15, shinogi: false, lenCm: 25,
+      width: (s, n, t) => (s < n ? G.lerp(0.45, 0.55, s / n) : s < t ? G.lerp(1, 0.86, (s - n) / (t - n)) : 0.86) },
+    baat: { nakago: 0.26, tip: 0.8, tipShape: 'clip', disp: 0.62, widK: 2.2, soriK: 0.08, hizuW: 1.35, shinogi: false, lenCm: 45,
+      width: (s, n, t) => (s < n ? G.lerp(0.32, 0.42, s / n) : G.lerp(0.95, 1.08, Math.min(1, (s - n) / (t - n)))) },
+  };
+  B.use = function (id) {
+    const P = B.PROFILES[id] || B.PROFILES.katana;
+    B.P = P; B.profileId = id; B.NAKAGO = P.nakago; B.TIP = P.tip;
+  };
+  B.use('katana');
 
   // 刀身寬度比例（相對於元幅），s: 0=茎尻 1=切っ先
-  B.widthAt = function (s) {
-    if (s < NAKAGO) return G.lerp(0.5, 0.66, s / NAKAGO);
-    if (s < 0.93) return G.lerp(1, 0.68, (s - NAKAGO) / (0.93 - NAKAGO));
-    return 0.68;
-  };
+  B.widthAt = (s) => B.P.width(s, B.NAKAGO, B.TIP);
 
   // 產生刀的輪廓點：回傳 {mune[], edge[], at(s,f)}
   // 版面：x0 為茎尻，往右延伸 len；刃朝下
   B.geom = function (x0, y0, len, wid, soriPx) {
+    const P = B.P, T = B.TIP;
+    len *= P.disp; wid *= P.widK * P.disp; soriPx *= P.disp;
     const n = 120, mune = [], edge = [];
     const yOff = (s) => -soriPx * 4 * s * (1 - s) * (0.7 + 0.3 * s);
     for (let i = 0; i <= n; i++) {
@@ -21,11 +34,18 @@
       const x = x0 + s * len, y = y0 + yOff(s);
       let w = B.widthAt(s) * wid;
       let ey = y + w;
-      if (s > 0.93) { // 切っ先：刃側向上收到刀尖
-        const k = (s - 0.93) / 0.07;
-        const dm = w * 0.14 * k * k; // 棟側微微下收到刀尖
-        ey = y + dm + (w - dm) * Math.sqrt(Math.max(0, 1 - k * k));
-        mune.push([x, y + dm]); edge.push([x, ey]);
+      if (s > T) {
+        const k = (s - T) / (1 - T);
+        let my;
+        if (P.tipShape === 'clip') { // 刀背往下收到刀尖，刃口微微上翹
+          my = y + w * 0.9 * (1 - Math.sqrt(Math.max(0, 1 - k * k)));
+          ey = y + w - w * 0.1 * k * k;
+        } else { // 切っ先：刃側向上收到刀尖，棟側微微下收
+          const dm = w * 0.14 * k * k;
+          my = y + dm;
+          ey = y + dm + (w - dm) * Math.sqrt(Math.max(0, 1 - k * k));
+        }
+        mune.push([x, my]); edge.push([x, ey]);
         continue;
       }
       mune.push([x, y]); edge.push([x, ey]);
@@ -90,7 +110,7 @@
   // opt: { hamon:[0..1]*(64) 從刃算起的高度比例, hada:'板目', folds, polish:{scale, rough, lustre, hamonVis, hadaVis}, temps:[...], clay:{grid,cols,rows}, mei:'' }
   B.draw = function (ctx, g, opt) {
     const P = opt.polish || { scale: 1, rough: 1, lustre: 0, hamonVis: 0, hadaVis: 0 };
-    const nakS = NAKAGO;
+    const nakS = B.NAKAGO;
     ctx.save();
 
     // ---- 茎 ----
@@ -145,7 +165,7 @@
     // 鎬筋
     ctx.strokeStyle = `rgba(230,235,240,${0.1 + P.lustre * 0.3})`; ctx.lineWidth = 1.2;
     ctx.beginPath();
-    for (let s = nakS; s <= 0.93; s += 0.01) { const p = g.at(s, 0.3); s === nakS ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]); }
+    if (B.P.shinogi) for (let s = nakS; s <= B.TIP; s += 0.01) { const p = g.at(s, 0.3); s === nakS ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]); }
     ctx.stroke();
     // 研磨傷
     if (P.rough > 0.02) drawScratches(ctx, g, P.rough);
@@ -187,13 +207,13 @@
   };
 
   function drawHamon(ctx, g, hamon, vis) {
-    const nakS = NAKAGO, n = hamon.length;
+    const nakS = B.NAKAGO, n = hamon.length;
     const hAt = (s) => { const u = G.clamp((s - nakS) / (1 - nakS), 0, 1) * (n - 1), i = Math.floor(u), k = u - i; return G.lerp(hamon[i], hamon[Math.min(n - 1, i + 1)], k); };
     ctx.beginPath();
     let first = true;
     for (let s = nakS; s <= 1.0001; s += 0.004) {
       let h = hAt(s);
-      if (s > 0.92) h = Math.max(h, 0.3 + (s - 0.92) * 2); // 帽子
+      if (s > B.TIP - 0.01) h = Math.max(h, 0.3 + (s - B.TIP + 0.01) * 2); // 帽子
       const nie = (G.noise.n(s * 400, 3) - 0.5) * 0.03;
       const p = g.at(Math.min(s, 1), G.clamp(1 - h + nie, 0, 1));
       first ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]); first = false;
@@ -211,7 +231,7 @@
     ctx.strokeStyle = `rgba(255,255,255,${vis * 0.35})`;
     ctx.filter = 'blur(1.5px)';
     ctx.beginPath(); first = true;
-    for (let s = nakS; s <= 0.93; s += 0.004) {
+    for (let s = nakS; s <= B.TIP; s += 0.004) {
       const p = g.at(s, 1 - hAt(s));
       first ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]); first = false;
     }
@@ -224,7 +244,7 @@
     const count = Math.round(40 + rough * 260);
     ctx.lineWidth = 0.6 + rough * 1.2;
     for (let i = 0; i < count; i++) {
-      const s = NAKAGO + ((i * 0.7548) % 1) * (1 - NAKAGO), f = (i * 0.5698) % 1;
+      const s = B.NAKAGO + ((i * 0.7548) % 1) * (1 - B.NAKAGO), f = (i * 0.5698) % 1;
       const p = g.at(s, f), l = 6 + rough * 40;
       ctx.strokeStyle = i % 3 ? `rgba(30,32,36,${rough * 0.5})` : `rgba(220,225,230,${rough * 0.35})`;
       ctx.beginPath(); ctx.moveTo(p[0] - l, p[1] + l * 0.12); ctx.lineTo(p[0] + l, p[1] - l * 0.12); ctx.stroke();
@@ -238,7 +258,7 @@
     ctx.fillStyle = 'rgba(92,84,74,0.55)';
     ctx.fillRect(g.x0, g.y0 - g.wid * 3, g.len, g.wid * 6);
     for (let c = 0; c < cols; c++) {
-      const s0 = NAKAGO + (c / cols) * (1 - NAKAGO), s1 = NAKAGO + ((c + 1) / cols) * (1 - NAKAGO);
+      const N0 = B.NAKAGO, s0 = N0 + (c / cols) * (1 - N0), s1 = N0 + ((c + 1) / cols) * (1 - N0);
       for (let r = 0; r < rows; r++) {
         const v = grid[c * rows + r];
         if (v <= 0) continue;

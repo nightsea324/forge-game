@@ -179,7 +179,7 @@
   G.STAGES.habaki = {
     enter() {
       this.phase = 'mat'; this.fit = 0.18; this.tests = 0; this.lastTest = null; this.hits = 0; this.shake = 0;
-      ui.title(G.STAGE_INTRO.habaki.title, '');
+      ui.title(G.stageTitle('habaki'), '');
       ui.actions([]);
       G.intro('habaki', () => this.chooseMat());
     },
@@ -242,7 +242,7 @@
       ui.card({
         kicker: '刀鎺（鎺）', title: good ? '刀鎺完成' : '刀鎺勉強完成',
         body: `<p>${good ? '刀鎺（鎺）牢牢卡在刀肩（区）上。之後刀鐔（鐔）和刀柄（柄）都會頂著它固定。' : '鬆緊不太理想，但還能用。實際上刀鎺匠（白銀師）會反覆敲緊、銼修十幾次，直到手感剛好。'}</p>`,
-        buttons: [{ label: '下一步：刀鐔（鐔）', primary: true, onClick: () => G.nextStage() }],
+        buttons: [{ label: G.nextLabel(), primary: true, onClick: () => G.nextStage() }],
       });
     },
     update(dt) { this.shake = Math.max(0, this.shake - dt * 4); },
@@ -288,7 +288,7 @@
     enter() {
       this.phase = 'mat'; this.tilt = 0; this.adjusts = 0;
       G.S.k.tsubaThick = 3;
-      ui.title(G.STAGE_INTRO.tsuba.title, '');
+      ui.title(G.stageTitle('tsuba'), '');
       ui.actions([]);
       G.intro('tsuba', () => this.chooseMat());
     },
@@ -345,7 +345,7 @@
       ui.card({
         kicker: '刀鐔（鐔）', title: `重心：刀鐔前 ${bp.toFixed(1)} cm`,
         body: `<p>${msg}</p><p class="dim">厚度 ${k.tsubaThick.toFixed(1)} mm・重量約 ${Math.round(this.mass())} g</p>`,
-        buttons: [{ label: '下一步：刀柄（柄）', primary: true, onClick: () => G.nextStage() }],
+        buttons: [{ label: G.nextLabel(), primary: true, onClick: () => G.nextStage() }],
       });
     },
     update(dt) {
@@ -405,7 +405,7 @@
       this.phase = 'wood'; this.t = 0; this.wrapI = 0; this.orderI = 0;
       const k = G.S.k; k.makiErr = []; k.orderMistakes = 0; k.mekugiDone = false; k.pegMiss = 0;
       k.woodScore = k.sameScore = k.mekugiMatScore = 1;
-      ui.title(G.STAGE_INTRO.tsuka.title, '');
+      ui.title(G.stageTitle('tsuka'), '');
       ui.actions([]);
       G.intro('tsuka', () => this.chooseWood());
     },

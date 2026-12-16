@@ -140,3 +140,23 @@ table.score td:nth-child(2) { color: var(--dim); }
 
 /* 版本號 */
 #version { position: fixed; right: 10px; bottom: 6px; z-index: 5; font-size: 11px; color: var(--dim); opacity: 0.6; pointer-events: none; letter-spacing: 0.05em; }
+
+/* 工房 */
+#career-bar { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 5; font-size: 13px; color: var(--gold); background: var(--panel); border: 1px solid var(--line); padding: 4px 10px; border-radius: 3px; }
+#version { pointer-events: auto; cursor: pointer; }
+#version:hover { opacity: 1; color: var(--gold); }
+.hub-stats { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; margin-bottom: 12px; }
+.hub-stats b { color: var(--gold); font-weight: normal; }
+.hub-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+.hub-tab { padding: 6px 16px; cursor: pointer; color: var(--dim); border: 1px solid transparent; border-bottom: none; }
+.hub-tab.on { color: var(--gold); border-color: var(--line); background: rgba(255,255,255,0.03); }
+.hub-body { max-height: 46vh; overflow-y: auto; }
+.hub-row { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 10px 4px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+.hub-row h4 { margin: 0 0 4px; font-weight: normal; color: var(--gold); }
+.hub-row h4 small { color: var(--ink); margin-left: 6px; font-size: 13px; }
+.hub-row p { margin: 2px 0; font-size: 13px; line-height: 1.6; }
+.hub-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; white-space: nowrap; }
+.hub-right .btn { text-align: center; padding: 6px 16px; }
+.btn:disabled { opacity: 0.4; cursor: default; }
+.changelog { margin: 0; padding-left: 20px; line-height: 1.9; max-height: 55vh; overflow-y: auto; }
+.changelog li.sub { margin-left: 22px; font-size: 13px; color: var(--dim); list-style: circle; }
