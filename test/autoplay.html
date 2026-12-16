@@ -26,6 +26,8 @@
 <script src="../src/stages-china.js"></script>
 <script src="../src/career.js"></script>
 <script src="../src/staff.js"></script>
+<script src="../src/stages-grind.js"></script>
+<script src="../src/stages-test.js"></script>
 <script src="../src/tutorial.js"></script>
 <script src="../src/main.js"></script>
 <script>
@@ -71,6 +73,16 @@ function saya(color) {
   if (st.phase !== 'glue') throw new Error('挖槽沒完成 ' + st.prog);
   G.ui.closeCard(); G.S.k.sayaGlue = 1; st.finish(color); G.ui.closeCard();
   log('   刀鞘 carve=' + G.S.k.carveScore.toFixed(2) + ' score=' + G.S.k.sayaScore.toFixed(2));
+}
+function shito() {
+  G.ui.closeCard();
+  const st = G.STAGES.shito; st.startRound();
+  for (let n = 0; n < 3000 && Math.abs(st.needle()) > 0.05; n++) st.t += 0.003;
+  st.swing();
+  for (let i = 0; i < 400 && st.phase !== 'done'; i++) st.update(0.05);
+  if (!G.S.test) throw new Error('試刀沒完成');
+  G.ui.closeCard();
+  log('   試刀 ' + G.S.test.results.map((r) => r.name + ' ' + Math.round(r.score * 100)).join('・'));
 }
 function run() {
   try {
@@ -156,6 +168,7 @@ function run() {
       log('   maki=' + G.S.k.makiScore.toFixed(2) + ' assembly=' + G.S.k.assemblyScore.toFixed(2) + ' orderMistakes=' + G.S.k.orderMistakes);
     });
     step('刀鞘', () => { G.goto('saya'); saya('ro'); });
+    step('試刀', () => { G.goto('shito'); shito(); });
     step('鑑定', () => {
       G.goto('result');
       const r = G.STAGES.result.score();
@@ -171,7 +184,7 @@ function run() {
       if (G.stageId !== 'hizukuri' || G.S.mode !== 'career') throw new Error('stage ' + G.stageId);
       shape(G.STAGES.hizukuri); G.ui.closeCard(); G.nextStage(); G.ui.closeCard();
       quench(); G.ui.closeCard(); G.nextStage(); G.ui.closeCard();
-      polish(G.STAGES.togi); G.ui.closeCard(); G.nextStage();
+      polish(G.STAGES.togi); G.ui.closeCard(); G.nextStage(); shito(); G.nextStage();
       const r = G.STAGES.result.r;
       log('   小刀 ' + r.grade + ' ' + r.total + '点　錢 ' + money0 + ' → ' + d.money + '　名聲 ' + d.rep + '　敲打 ' + d.skills.hammer.toFixed(1) + '　木炭 ' + d.inv.charcoal.toFixed(1));
       if (d.money <= money0 && r.total >= 40) throw new Error('沒有付款');
@@ -203,7 +216,7 @@ function run() {
       }
       hs.finish(); G.ui.closeCard();
       log('   配對 重量差 ' + G.S.pair.dw.toFixed(1) + ' g 重心差 ' + G.S.pair.db.toFixed(2) + ' cm（磨 ' + hs.grinds + ' 次）');
-      G.nextStage();
+      G.nextStage(); shito(); G.nextStage();
       const r = G.STAGES.result.r;
       log('   八斬刀 ' + r.grade + ' ' + r.total + '点');
       r.items.forEach((it) => log('     ' + it[0] + '：' + it[1] + ' → ' + Math.round(it[2] * 100)));
@@ -238,7 +251,7 @@ function run() {
       if (!G.S.machine) throw new Error('砂輪沒有標記機械工法');
       G.S.machine = false; // 這把仍要給武士（不要求手工）
       tg.next = tg.stones.length - 1; tg.active = tg.stones[tg.next]; tg.complete(); G.ui.closeCard();
-      G.nextStage(); G.ui.closeCard(); G.S.mei = '測試'; G.nextStage(); saya('shira'); G.nextStage();
+      G.nextStage(); G.ui.closeCard(); G.S.mei = '測試'; G.nextStage(); saya('shira'); G.nextStage(); shito(); G.nextStage();
       const r = G.STAGES.result.r;
       log('   短刀 ' + r.grade + ' ' + r.total + '点　錢 ' + d.money + '　名聲 ' + d.rep + '　弟子熟練度 ' + d.apprentices[0].skill.toFixed(1));
     });
@@ -251,6 +264,43 @@ function run() {
       G.input.keys.KeyH = false;
       if (!G.S.machine || st.length() <= len0) throw new Error('空氣鎚沒作用');
       log('   空氣鎚 3 秒：長度 ' + (len0 / G.hizukuriTarget() * 100).toFixed(0) + '% → ' + (st.length() / G.hizukuriTarget() * 100).toFixed(0) + '%');
+    });
+    step('菜刀：研削塑形', () => {
+      const C = G.Career, d = C.data; d.inv.bar = 2; d.machines.grinder = false;
+      const o = { id: 3, client: 'housewife', blade: 'hocho', min: 45, req: null, pay: 150, deadline: 99 };
+      d.orders = [o]; C.accept(o); G.ui.closeCard();
+      const st = G.STAGES.kezuri, L = st.layout(), sl = L.len / 48;
+      G.input.down = true;
+      for (let pass = 0; pass < 400 && st.excess() > 0.006; pass++) for (let i = 0; i < 48; i++) {
+        const x = L.x0 + (i + 0.5) * sl, y = L.y0 + st.w[i] * L.hh;
+        st.last = [x - 6, y]; st.pointerMove(x, y);
+      }
+      G.input.down = false;
+      st.finish(); G.ui.closeCard();
+      log('   研削 吻合 ' + G.S.kezuriScore.toFixed(2) + ' 多餘 ' + st.excess().toFixed(3));
+      G.nextStage(); G.ui.closeCard(); quench(); G.ui.closeCard();
+      G.nextStage(); G.ui.closeCard(); polish(G.STAGES.togi); G.ui.closeCard();
+      G.nextStage(); const bs = G.bladeStats(G.S); log('   刀的性質 硬度 ' + bs.hard.toFixed(2) + ' 韌性 ' + bs.tough.toFixed(2) + ' 銳利 ' + bs.sharp.toFixed(2) + ' flaws ' + JSON.stringify(G.S.flaws)); shito(); G.nextStage();
+      log('   菜刀 ' + G.STAGES.result.r.grade + ' ' + G.STAGES.result.r.total + '点');
+    });
+    step('修刀單', () => {
+      const C = G.Career, d = C.data, m0 = d.money, day0 = d.day;
+      const o = { id: 4, client: 'farmer', blade: 'repair', min: 40, req: null, pay: 60, deadline: 99 };
+      d.orders = [o]; C.accept(o); G.ui.closeCard();
+      if (G.stageId !== 'togi') throw new Error('stage ' + G.stageId);
+      polish(G.STAGES.togi); G.ui.closeCard(); G.nextStage();
+      log('   修刀 ' + G.STAGES.result.r.total + '点　錢 ' + m0 + ' → ' + d.money + '　天數 ' + day0 + ' → ' + d.day);
+    });
+    step('熟練後快速完成', () => {
+      const C = G.Career, d = C.data; d.inv.bar = 1; d.mastery = { hizukuri: 3, yaki: 3, togi: 3, shito: 3 };
+      const o = { id: 5, client: 'farmer', blade: 'kogatana', min: 40, req: null, pay: 120, deadline: 99 };
+      d.orders = [o]; C.accept(o);
+      if (!C.canQuick('hizukuri') || !document.querySelector('#modal').textContent.includes('憑經驗快速完成')) throw new Error('沒有快速完成按鈕');
+      G.ui.closeCard(); C.quick('hizukuri'); G.ui.closeCard(); G.nextStage(); G.ui.closeCard();
+      C.quick('yaki'); for (let i = 0; i < 140; i++) G.STAGES.yaki.update(0.05); G.ui.closeCard();
+      G.nextStage(); G.ui.closeCard(); C.quick('togi'); G.ui.closeCard();
+      G.nextStage(); G.ui.closeCard(); C.quick('shito'); G.ui.closeCard(); G.nextStage();
+      log('   快速完成的小刀 ' + G.STAGES.result.r.grade + ' ' + G.STAGES.result.r.total + '点');
     });
     log('ALL PASSED');
   } catch (e) { log('FAILED'); }

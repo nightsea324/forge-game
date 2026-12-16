@@ -43,6 +43,7 @@
       ui.objective('按 E 放入爐床，送風加熱到熔接溫度（淡黃到白），取出後在鐵砧上敲打，讓三層鍛接在一起。');
       this.setActions();
     },
+    quickDo(q) { G.S.jiaScore = 1; this.piece.coated = true; if (Math.random() > q) G.S.flaws.weld += 0.03; this.weld = this.need; this.done(); },
     done() {
       ui.card({
         kicker: '完成', title: '夾鋼鍛接完成',
@@ -96,6 +97,7 @@
         G.opts.assist ? ['目標', '刀背：藍（約 290～310°C）／刃口：黃～褐（約 220～255°C）'] : null,
       ]);
     },
+    quickDo(q) { this.te = 238 + (Math.random() - 0.5) * 50 * (1 - q); this.ts = 300 + (Math.random() - 0.5) * 60 * (1 - q); this.stop(); },
     stop() {
       if (this.phase !== 'heat') return;
       this.phase = 'done';

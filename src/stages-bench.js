@@ -91,6 +91,7 @@
         { label: '分選（選別）完成', id: 'done', primary: done, disabled: !done, onClick: () => this.finish() },
       ]);
     },
+    quickDo(q) { this.autoDo(q); },
     // 交給弟子分選：熟練度越高分得越準
     autoDo(sk) {
       const right = { hi: 'kawa', lo: 'shin', slag: 'out' }, wrong = { hi: 'shin', lo: 'kawa', slag: 'kawa' };
@@ -254,6 +255,7 @@
   // =====================================================
   const CC = 90, CR = 20;
   G.STAGES.tsuchi = {
+    quickDo() { this.preset(Math.random() < 0.5 ? 'suguha' : 'gunome'); this.finish(); },
     enter() {
       this.clay = { grid: new Float32Array(CC * CR), cols: CC, rows: CR };
       this.brush = 1.6;
@@ -393,6 +395,7 @@
         return '板目';
       })();
     },
+    quickDo(q) { this.autoDo(q); },
     autoDo(sk) {
       this.wrong = 0;
       G.S.polishMistakes += Math.random() < 0.7 * (1 - sk) ? 1 : 0;
@@ -609,6 +612,8 @@
         items.push(['纏柄（柄巻）', k.makiScore >= 0.85 ? '菱形整齊' : k.makiScore >= 0.6 ? '稍有不齊' : '鬆緊不一', k.makiScore, 4]);
         items.push(['組裝・銷釘（目釘）', k.orderMistakes ? `順序錯 ${k.orderMistakes} 次` : '順序正確', k.assemblyScore, 4]);
       }
+      add(has('shito'), ['試刀', S.test ? S.test.results.map((r) => `${r.name}${Math.round(r.score * 100)}`).join('・') : '', S.test ? S.test.score : 0, 15]);
+      add(has('kezuri'), ['刀形（研削塑形）', '', S.kezuriScore || 0, 25]);
       if (k.sayaScore != null) items.push(['刀鞘（鞘）', k.carveScore > 0.8 ? '槽挖得平順' : '槽有偏差', k.sayaScore, 5]);
       const wsum = items.reduce((a, it) => a + it[3], 0);
       let total = Math.round(items.reduce((a, it) => a + G.clamp(it[2], 0, 1) * it[3], 0) / wsum * 100);

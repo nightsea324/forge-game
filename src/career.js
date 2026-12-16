@@ -11,11 +11,12 @@
   };
   const FORGE_NAME = ['', '小土爐', '改良爐床', '大火床'], BELLOWS_NAME = ['', '皮囊風箱', '箱式風箱', '大型箱式風箱'];
   const MATERIAL_NAME = { bar: '現成鋼條', tama_low: '雜鋼', tama_mid: '玉鋼（二級）', tama_high: '玉鋼（一級）', jia: '熟鐵＋高碳鋼（一對份）', charcoal: '木炭（袋）' };
-  const TIER_REP = { kogatana: 3, tanto: 6, baat: 8, katana: 12 };
+  const TIER_REP = { repair: 2, kogatana: 3, hocho: 3, tanto: 6, baat: 8, katana: 12 };
 
   const CLIENTS = [
-    { id: 'farmer', name: '農夫', blades: ['kogatana'], want: '耐用就好，別太貴。', min: 40, payK: 0.85 },
-    { id: 'cook', name: '料理人', blades: ['kogatana', 'tanto'], want: '要鋒利：淬火要均勻，不能有沒燒硬的地方。', min: 55, payK: 1.1, req: 'quench' },
+    { id: 'farmer', name: '農夫', blades: ['kogatana', 'repair'], want: '耐用就好，別太貴。', min: 40, payK: 0.85 },
+    { id: 'housewife', name: '主婦', blades: ['hocho', 'repair'], want: '好切、好磨，天天用的刀。', min: 45, payK: 0.9 },
+    { id: 'cook', name: '料理人', blades: ['hocho', 'kogatana', 'tanto'], want: '要鋒利：淬火要均勻，不能有沒燒硬的地方。', min: 55, payK: 1.1, req: 'quench' },
     { id: 'kungfu', name: '武館師傅', blades: ['baat'], want: '兩把一定要配得一樣，左右手才同步。', min: 55, payK: 1.1, req: 'pair' },
     { id: 'samurai', name: '武士', blades: ['tanto', 'katana'], want: '絕對不能有裂紋。', min: 60, payK: 1.2, req: 'nocrack' },
     { id: 'collector', name: '收藏家', blades: ['tanto', 'baat', 'katana'], want: '只收高品質、完全手工的作品。', min: 78, payK: 1.6, req: 'hand' },
@@ -27,13 +28,13 @@
       v: 1, day: 1, money: 300, rep: 0, tutorialDone: false, forge: 1, bellows: 1,
       skills: { hammer: 10, fire: 10, polish: 10, clay: 10 }, inv: { charcoal: 20, bar: 1, tama_low: 0, tama_mid: 0, tama_high: 0, jia: 0 },
       orders: [], active: null, seenTut: {}, made: 0, history: [],
-      apprentices: [], machines: { airHammer: false, grinder: false },
+      apprentices: [], machines: { airHammer: false, grinder: false }, mastery: {},
     };
   }
   C.load = function () {
     try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.v === 1) {
       const f = fresh(); C.data = Object.assign(f, d);
-      ['skills', 'inv', 'machines'].forEach((k) => (C.data[k] = Object.assign(fresh()[k], d[k])));
+      ['skills', 'inv', 'machines', 'mastery'].forEach((k) => (C.data[k] = Object.assign(fresh()[k], d[k])));
       return true;
     } } catch (e) { /* 沒有存檔 */ }
     C.data = fresh(); return false;
@@ -82,6 +83,33 @@
     ui.toast('跑去隔壁買了一袋木炭。', 'note', 1500);
   };
 
+  // ---------- 工序熟練：做得好 3 次後可以憑經驗快速完成 ----------
+  const QUALITY = {
+    hizukuri: (S) => S.profileScore, kezuri: (S) => S.kezuriScore, sort: (S) => S.sortScore,
+    yaki: (S) => (S.quench && !S.quench.crack && !S.quench.soft ? 1 : 0), togi: (S) => (S.polishMistakes ? 0.5 : 1),
+    tsumi: (S) => 1 - (S.flaws.weld + S.flaws.crack + S.flaws.oxide) * 2, jiagang: (S) => (S.jiaScore || 0) - S.flaws.weld * 2,
+    fold: (S) => 1 - Math.abs(S.kawaCarbon - 0.67) / 0.3, huihuo: (S) => S.temper && S.temper.score,
+    tsuchi: (S) => (S.hamonInfo && S.hamonInfo.min >= 0.08 && S.hamonInfo.max <= 0.62 ? 1 : 0.4), shito: (S) => S.test && S.test.score,
+  };
+  const QUICK_SKILL = { hizukuri: 'hammer', tsumi: 'hammer', jiagang: 'hammer', fold: 'hammer', sort: 'fire', yaki: 'fire', huihuo: 'fire', togi: 'polish', kezuri: 'polish', tsuchi: 'clay', shito: 'hammer' };
+  C.MASTER_N = 3;
+  C.noteStage = function (id) {
+    const S = G.S;
+    if (!S || S.mode !== 'career' || !QUALITY[id] || (S.quickDone && S.quickDone[id])) return;
+    const q = QUALITY[id](S);
+    if (q == null || q < 0.75) return;
+    const m = C.data.mastery, before = m[id] || 0;
+    m[id] = before + 1;
+    if (before + 1 === C.MASTER_N) ui.toast(`「${G.stageName(id)}」已經做得很熟了：之後可以選擇<b>憑經驗快速完成</b>。`, 'good', 4500);
+    C.save();
+  };
+  C.canQuick = (id) => G.S && G.S.mode === 'career' && (C.data.mastery[id] || 0) >= C.MASTER_N && !!(G.STAGES[id] && G.STAGES[id].quickDo);
+  C.quickQ = (id) => 0.72 + 0.23 * G.skill(QUICK_SKILL[id] || 'hammer');
+  C.quick = function (id) {
+    G.S.quickDone = G.S.quickDone || {}; G.S.quickDone[id] = true;
+    G.STAGES[id].quickDo(C.quickQ(id));
+  };
+
   // ---------- 訂單 ----------
   C.genOrders = function () {
     const d = C.data, avail = G.BLADES.filter((b) => C.unlocked(b) && b.flow);
@@ -104,6 +132,7 @@
   const client = (id) => CLIENTS.find((c) => c.id === id);
   C.materialOk = function (b) {
     const inv = C.data.inv;
+    if (!b.material) return true;
     if (b.material === 'tama') return inv.tama_low + inv.tama_mid + inv.tama_high > 0;
     return inv[b.material] > 0;
   };
@@ -114,7 +143,7 @@
     if (C.data.inv.charcoal < b.charcoal * 0.5) ui.toast(`木炭只剩 ${Math.floor(C.data.inv.charcoal)} 袋，這把刀大約要 ${b.charcoal} 袋。`, 'warn', 3200);
     const start = (grade) => {
       const key = b.material === 'tama' ? 'tama_' + grade : b.material;
-      C.data.inv[key]--;
+      if (key) C.data.inv[key]--;
       C.data.active = o; C.data.orders = C.data.orders.filter((x) => x !== o);
       C.save();
       G.newGame(b.id, { mode: 'career', order: o, grade });
@@ -196,7 +225,7 @@
         body += d.orders.map((o, i) => {
           const b = G.blade(o.blade), cl = client(o.client), ok = C.materialOk(b);
           return `<div class="hub-row"><div><h4>${b.name}　<small>${cl.name}</small></h4>
-            <p>${cl.want}</p><p class="dim">最低 ${o.min} 分${o.req ? `・要求：${REQ_TEXT[o.req]}` : ''}・約 ${b.days} 天・期限第 ${o.deadline} 天・材料：${b.material === 'tama' ? '玉鋼或雜鋼' : MATERIAL_NAME[b.material]}${ok ? '' : '（缺）'}・木炭約 ${b.charcoal} 袋</p></div>
+            <p>${cl.want}</p><p class="dim">最低 ${o.min} 分${o.req ? `・要求：${REQ_TEXT[o.req]}` : ''}・${b.days ? `約 ${b.days} 天` : '當天完成'}・期限第 ${o.deadline} 天・材料：${!b.material ? '客人帶刀來' : b.material === 'tama' ? '玉鋼或雜鋼' : MATERIAL_NAME[b.material]}${ok ? '' : '（缺）'}・木炭約 ${b.charcoal} 袋</p></div>
             <div class="hub-right"><b>${o.pay} 文</b><button class="btn primary" data-accept="${i}">接單</button></div></div>`;
         }).join('') || '<p class="dim">今天沒有訂單。休息一天看看。</p>';
         const locked = G.BLADES.filter((b) => b.enabled && !C.unlocked(b));

@@ -241,6 +241,7 @@
       p.temp -= 25;
       if (this.weld >= this.need) this.done();
     },
+    quickDo(q) { this.piece.coated = true; if (Math.random() > q) G.S.flaws.weld += 0.03; this.weld = this.need; this.done(); },
     done() {
       ui.card({
         kicker: '完成',
@@ -300,6 +301,7 @@
         ])
       );
     },
+    quickDo(q) { this.autoDo(q); },
     // 交給弟子折疊：次數 12～15，熟練度低時容易留下熔接不良
     autoDo(sk) {
       const S = G.S, n = 12 + ((Math.random() * 4) | 0);
@@ -450,7 +452,7 @@
       F.night = 0;
       this.piece = { temp: 1000, loc: 'anvil', cool: 0.03 };
       this.w = new Array(NSEG).fill(1);
-      this.kissaki = false; this.hits = 0;
+      this.kissaki = false; this.hits = 0; this.quick = null;
       this.hotWarned = false;
       F.reset(this.piece);
       setupTargets();
@@ -496,7 +498,7 @@
       if (p.temp > 1150) S.kawaCarbon -= 0.004;
       const sk = G.hammerSkill();
       if (Math.random() < 0.4 * (1 - sk)) i = G.clamp(i + (Math.random() < 0.5 ? -1 : 1) * (Math.random() < 0.3 ? 2 : 1), 0, NSEG - 1); // 落點偏移
-      let k = (p.temp > 900 ? 0.9 : 0.94) - 0.03 * sk;
+      let k = Math.pow((p.temp > 900 ? 0.9 : 0.94) - 0.03 * sk, 1 / G.Blade.P.disp);
       if (!this._air) { G.Career && G.Career.skillUp('hammer', 0.4); const fw = G.Staff.follow(x, y + 10, p.temp); k = Math.pow(k, fw.power); }
       for (let j = -1; j <= 1; j++) {
         const n = i + j; if (n < 0 || n >= NSEG) continue;
@@ -524,8 +526,9 @@
       const lenErr = Math.abs(total - TARGET_LEN) / TARGET_LEN;
       return G.clamp(1 - (err / n) * 2.2 - lenErr * 1.5, 0, 1);
     },
+    quickDo(q) { this.quick = q * G.rand(0.92, 1); this.kissaki = true; this.finish(); },
     finish() {
-      const sc = this.score();
+      const sc = this.quick != null ? this.quick : this.score();
       G.S.profileScore = sc;
       ui.learn('hizukuri', true);
       ui.card({
@@ -658,6 +661,7 @@
       const { W } = R.size();
       this.pos = G.clamp((x / W - 0.5) * 2.4, -1, 1);
     },
+    quickDo(q) { this.temps = this.temps.map(() => 780 + (Math.random() - 0.5) * 140 * (1 - q)); this.quench(); },
     quench() {
       if (this.phase !== 'heat') return;
       this.phase = 'quench';

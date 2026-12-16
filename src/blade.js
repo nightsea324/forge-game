@@ -10,6 +10,8 @@
       width: (s, n, t) => (s < n ? G.lerp(0.55, 0.72, s / n) : s < t ? G.lerp(1, 0.84, (s - n) / (t - n)) : 0.84) },
     kogatana: { nakago: 0.38, tip: 0.86, tipShape: 'kissaki', disp: 0.5, widK: 1.7, soriK: 0, hizuW: 1.15, shinogi: false, lenCm: 25,
       width: (s, n, t) => (s < n ? G.lerp(0.45, 0.55, s / n) : s < t ? G.lerp(1, 0.86, (s - n) / (t - n)) : 0.86) },
+    hocho: { nakago: 0.3, tip: 0.84, tipShape: 'clip', disp: 0.6, widK: 2.5, soriK: 0, hizuW: 1.45, shinogi: false, lenCm: 30,
+      width: (s, n, t) => (s < n ? G.lerp(0.28, 0.34, s / n) : G.lerp(1, 0.92, Math.min(1, (s - n) / (t - n)))) },
     baat: { nakago: 0.26, tip: 0.8, tipShape: 'clip', disp: 0.62, widK: 2.2, soriK: 0.08, hizuW: 1.35, shinogi: false, lenCm: 45,
       width: (s, n, t) => (s < n ? G.lerp(0.32, 0.42, s / n) : G.lerp(0.95, 1.08, Math.min(1, (s - n) / (t - n)))) },
   };

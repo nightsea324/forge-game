@@ -138,6 +138,7 @@
       body: `<p class="lead">${it.body}</p>${ui.knowHtml(it.know)}<p class="how">操作：${it.how}</p>`,
       buttons: [
         { label: '開始', primary: true, onClick: () => { then(); G.tutStart(id); } },
+        ...(G.Career && G.Career.canQuick(id) ? [{ label: `憑經驗快速完成（品質約 ${Math.round(G.Career.quickQ(id) * 100)}%）`, onClick: () => { then(); G.Career.quick(id); } }] : []),
         ...(G.Staff && G.Staff.canDelegate(id) ? [{ label: `交給弟子${G.Staff.best().name}做（Lv ${Math.floor(G.Staff.best().skill / 20) + 1}）`, onClick: () => { then(); G.Staff.delegate(id); } }] : []),
       ],
       wide: true,

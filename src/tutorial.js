@@ -77,6 +77,15 @@
       { text: '磨<b>前段</b>（離護手遠）會讓重心往手邊移；磨<b>後段</b>會讓重心往前移。兩種都會減輕重量。<br>先磨比較重的那一把。', el: () => '#actions', done: () => S('hushou').grinds >= 3 },
       { text: '看右邊：<b>重量差 6 g 以內、重心差 0.3 cm 以內</b>都變綠色，就按「配對完成」。', el: () => '#status' },
     ],
+    kezuri: [
+      { text: '虛線是目標刀形。把滑鼠移到<b>鋼板下緣（刃口那一邊）</b>，按住左鍵左右來回拖曳，就會磨掉一點鋼。', at: () => { const L = S('kezuri').layout(); return { x: L.x0 + L.len * 0.6, y: L.y0 + L.hh, r: 70 }; }, done: () => S('kezuri').strokes >= 15 },
+      { text: '沿著整條邊緣磨，左邊的刀莖（握柄的部分）也要磨細。右邊「多餘的鋼」越少越好，別磨進虛線裡。', el: () => '#status', done: () => S('kezuri').excess() < 0.05 },
+      { text: '差不多了就按「研削完成」。', el: () => act('done') },
+    ],
+    shito: [
+      { text: '上面是<b>刃筋表</b>：指針會左右晃，代表刀刃的方向。<b>進到綠色的瞬間</b>按 <kbd>Space</kbd> 揮刀。', el: () => act('Space'), done: () => S('shito').phase !== 'aim' },
+      { text: '接下來的耐用度和銳利度測試會自動進行，結果取決於你前面每一道工序。', el: () => '#status', next: true, pause: false },
+    ],
     saya: [
       { text: '從<b>鞘口</b>（左邊的亮點）按住左鍵，沿著<b>虛線</b>一路拖到右邊的鞘尾。<br>要連續拖過去，越貼近虛線，刀身越貼合。', at: () => { const st = S('saya'), g = st.geom(), p = g.at(st.prog, 0.5); return { x: p[0], y: p[1], r: 40 }; }, done: () => S('saya').phase !== 'carve' },
     ],
