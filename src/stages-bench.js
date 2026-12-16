@@ -312,10 +312,12 @@
         return;
       }
       S.clay = this.clay; S.hamon = h; S.hamonInfo = info;
+      S.clayQuality = 0.55 + 0.45 * G.skill('clay'); // 塗土熟練度：刃紋的沸・匂細不細緻
       const notes = [];
       if (info.min < 0.08) { notes.push('<p class="warn">有些地方厚土塗到刃口了——那裡刃口不會燒硬，稱為刃紋落出刃外（焼き落ち），容易捲刃。</p>'); S.flaws.weld += 0; }
       if (info.max > 0.62) notes.push('<p class="warn">有些地方刃紋（刃文）太高，接近刀背——那一段整個燒硬，容易折斷。</p>');
       if (!notes.length) notes.push('<p class="good">刃紋（刃文）的高度恰當：刃口會燒硬，刀背保持韌性。</p>');
+      G.Career && G.Career.skillUp('clay', notes.length === 1 && info.min >= 0.08 && info.max <= 0.62 ? 30 : 10);
       ui.card({
         kicker: '塗土（土置き）',
         title: `預想刃紋（刃文）：${G.t(info.type)}`,
@@ -551,9 +553,10 @@
     },
     drawFinal(cv) {
       const S = G.S, x = cv.getContext('2d');
-      const dpr = 2; cv.width = 900 * dpr; cv.height = 200 * dpr; x.scale(dpr, dpr);
-      const g0 = x.createLinearGradient(0, 0, 0, 200); g0.addColorStop(0, '#1a1613'); g0.addColorStop(1, '#0d0b09');
-      x.fillStyle = g0; x.fillRect(0, 0, 900, 200);
+      const saya = S.k && S.k.sayaScore != null, CH = saya ? 260 : 200;
+      const dpr = 2; cv.width = 900 * dpr; cv.height = CH * dpr; cv.style.aspectRatio = `900 / ${CH}`; x.scale(dpr, dpr);
+      const g0 = x.createLinearGradient(0, 0, 0, CH); g0.addColorStop(0, '#1a1613'); g0.addColorStop(1, '#0d0b09');
+      x.fillStyle = g0; x.fillRect(0, 0, 900, CH);
       const polish = { scale: 0, rough: 0, lustre: 1, hamonVis: 1, hadaVis: 1 };
       if (S.blade === 'baat') {
         [55, 125].forEach((y) => {
@@ -563,7 +566,9 @@
         });
         return;
       }
-      const P = G.Blade.P, len = 830, g = B.geom(40 + (1 - P.disp) * 830 * 0.5, 95 - 20 * (P.widK - 1) * P.disp, len, 58, S.sori * len / 70);
+      const P = G.Blade.P, len = 830, gx = 40 + (1 - P.disp) * 830 * 0.5, gy = (saya ? 70 : 95) - 20 * (P.widK - 1) * P.disp;
+      const g = B.geom(gx, gy, len, 58, S.sori * len / 70);
+      if (saya) G.Kosh.drawSaya(x, B.geom(gx, gy + 130, len, 58, S.sori * len / 70), S.k.sayaColor);
       const k = S.k || {}, fitted = k.tsukaScore != null;
       B.draw(x, g, { polish, hamon: S.hamon, hada: S.hada, folds: S.folds, mei: fitted ? '' : S.mei });
       if (fitted) G.Kosh.draw(x, g, { habaki: true, seppa1: true, tsuba: true, seppa2: true, tsuka: true }, k);
@@ -588,7 +593,7 @@
       add(has('jiagang'), ['夾鋼構造', S.jiaScore >= 1 ? '鋼在中間，正確' : '疊法有誤', S.jiaScore == null ? 1 : S.jiaScore, 10]);
       items.push(['鍛造瑕疵（裂紋、熔接不良、氧化、過燒）', fl < 0.05 ? '無' : fl < 0.25 ? '輕微' : '明顯', 1 - G.clamp(fl * 1.5, 0, 1), 15]);
       add(has('hizukuri'), ['刀形（熱鍛塑形）', '', S.profileScore, has('fold') ? 10 : 25]);
-      add(has('tsuchi'), ['刃紋（刃文）的位置', hi.type ? G.t(hi.type) : '', 1 - (hi.min < 0.08 ? 0.5 : 0) - (hi.max > 0.62 ? 0.4 : 0), 10]);
+      add(has('tsuchi'), ['刃紋（刃文）', (hi.type ? G.t(hi.type) : '') + (S.clayQuality != null ? `・刃紋顆粒（沸・匂）${S.clayQuality > 0.85 ? '細緻' : S.clayQuality > 0.7 ? '尚可' : '粗'}` : ''), (1 - (hi.min < 0.08 ? 0.5 : 0) - (hi.max > 0.62 ? 0.4 : 0)) * (0.8 + 0.2 * (S.clayQuality == null ? 1 : S.clayQuality)), 10]);
       add(has('yaki'), ['淬火', q.crack ? '淬火裂紋' : q.soft ? '淬火不均' : q.hot ? '過熱' : '良好', q.crack ? 0 : G.clamp(1 - q.soft * 0.12 - q.hot * 0.06, 0, 1), has('fold') ? 15 : 25]);
       add(has('huihuo'), ['回火', S.temper ? `刃口${G.temperColor(S.temper.te).name}・刀背${G.temperColor(S.temper.ts).name}` : '', S.temper ? S.temper.score : 0, 15]);
       add(has('togi'), ['研磨', S.polishMistakes ? `選錯 ${S.polishMistakes} 次` : '完美', G.clamp(1 - S.polishMistakes * 0.15, 0, 1), has('fold') ? 5 : 15]);
@@ -604,6 +609,7 @@
         items.push(['纏柄（柄巻）', k.makiScore >= 0.85 ? '菱形整齊' : k.makiScore >= 0.6 ? '稍有不齊' : '鬆緊不一', k.makiScore, 4]);
         items.push(['組裝・銷釘（目釘）', k.orderMistakes ? `順序錯 ${k.orderMistakes} 次` : '順序正確', k.assemblyScore, 4]);
       }
+      if (k.sayaScore != null) items.push(['刀鞘（鞘）', k.carveScore > 0.8 ? '槽挖得平順' : '槽有偏差', k.sayaScore, 5]);
       const wsum = items.reduce((a, it) => a + it[3], 0);
       let total = Math.round(items.reduce((a, it) => a + G.clamp(it[2], 0, 1) * it[3], 0) / wsum * 100);
       if (S.machine) { total = Math.min(total, 85); items.push(['工法', '現代工法（使用機器）：最高 85 分', 0.85, 0]); }

@@ -18,7 +18,7 @@
     {
       id: 'tanto', name: '短刀', region: '日本', enabled: true, unlockRep: 20, profile: 'tanto',
       desc: '刀身約一尺（約 30 cm）以下、幾乎沒有弧度（反り）。要選鋼、折疊鍛打、塗土出刃紋（刃文）。',
-      flow: ['sort', 'tsumi', 'fold', 'tsukuri', 'hizukuri', 'tsuchi', 'yaki', 'togi', 'mei', 'result'],
+      flow: ['sort', 'tsumi', 'fold', 'tsukuri', 'hizukuri', 'tsuchi', 'yaki', 'togi', 'mei', 'saya', 'result'],
       material: 'tama', charcoal: 16, basePay: 420, days: 3,
     },
     {
@@ -29,8 +29,8 @@
     },
     {
       id: 'katana', name: '日本刀（打刀）', region: '日本', enabled: true, unlockRep: 80, profile: 'katana',
-      desc: '砂鐵精鋼（玉鋼）折疊鍛打、包鋼構造、塗土淬火出刃紋（刃文）與弧度（反り）。最後配上刀鎺（鎺）、刀鐔（鐔）、刀柄（柄）。',
-      flow: ['sort', 'tsumi', 'fold', 'tsukuri', 'hizukuri', 'tsuchi', 'yaki', 'togi', 'mei', 'habaki', 'tsuba', 'tsuka', 'result'],
+      desc: '砂鐵精鋼（玉鋼）折疊鍛打、包鋼構造、塗土淬火出刃紋（刃文）與弧度（反り）。最後配上刀鎺（鎺）、刀鐔（鐔）、刀柄（柄）與刀鞘（鞘）。',
+      flow: ['sort', 'tsumi', 'fold', 'tsukuri', 'hizukuri', 'tsuchi', 'yaki', 'togi', 'mei', 'habaki', 'tsuba', 'tsuka', 'saya', 'result'],
       material: 'tama', charcoal: 30, basePay: 1600, days: 6,
     },
     { id: 'longsword', name: '歐洲長劍', region: '中世紀歐洲', enabled: false, desc: '雙刃直劍，十字護手、配重劍首。整體淬火後回火。' },

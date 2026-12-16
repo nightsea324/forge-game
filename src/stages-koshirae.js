@@ -563,4 +563,133 @@
       ctx.textAlign = 'center'; ctx.fillText(`纏柄繩（柄糸）拉力　第 ${this.wrapI + 1} 圈`, x + w / 2, y + 42); ctx.textAlign = 'left';
     },
   };
+
+  // =====================================================
+  // 刀鞘（鞘）
+  // =====================================================
+  const SAYA_COL = { ro: ['#2a2626', '#060505'], shu: ['#b8382a', '#4a0e08'], ishime: ['#4a4038', '#16120e'], shira: ['#e6d4a8', '#9c8458'] };
+  // 沿著刀身外擴畫出刀鞘（從刀鎺處到刀尖外）
+  K.drawSaya = function (ctx, g, color) {
+    const n0 = Math.round(B.NAKAGO * g.n), m = g.wid * 0.2, col = SAYA_COL[color || 'shira'];
+    ctx.save();
+    ctx.beginPath();
+    for (let i = n0; i <= g.n; i++) { const p = g.mune[i]; i === n0 ? ctx.moveTo(p[0], p[1] - m) : ctx.lineTo(p[0], p[1] - m); }
+    const tip = g.mune[g.n], tipE = g.edge[g.n];
+    ctx.quadraticCurveTo(tip[0] + g.wid * 0.9, (tip[1] + tipE[1]) / 2, g.edge[g.n - 6][0], g.edge[g.n - 6][1] + m); // 鞘尾圓頭
+    for (let i = g.n - 6; i > n0; i--) { const p = g.edge[i]; ctx.lineTo(p[0], p[1] + m); }
+    ctx.lineTo(g.edge[n0][0], g.edge[n0 + 1][1] + m);
+    ctx.closePath();
+    const top = g.y0 - g.wid, gr = ctx.createLinearGradient(0, top, 0, top + g.wid * 2.6);
+    gr.addColorStop(0, col[0]); gr.addColorStop(0.45, col[1]); gr.addColorStop(1, col[0]);
+    ctx.fillStyle = gr; ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(g.x0, top, g.len * 1.1, g.wid * 0.45); // 漆的反光
+    if (color === 'ishime') { const r = G.rng(5); for (let i = 0; i < 400; i++) { ctx.fillStyle = `rgba(0,0,0,${r() * 0.3})`; ctx.fillRect(g.x0 + g.len * (B.NAKAGO + r() * (1 - B.NAKAGO)), top + r() * g.wid * 2.4, 2, 2); } }
+    if (color === 'shira') { ctx.strokeStyle = 'rgba(120,90,50,0.25)'; for (let i = 0; i < 8; i++) { ctx.beginPath(); const y = top + g.wid * (0.6 + i * 0.16); ctx.moveTo(g.x0, y); ctx.lineTo(g.x0 + g.len * 1.1, y + Math.sin(i) * 4); ctx.stroke(); } }
+    ctx.restore();
+    // 鞘口（鯉口）
+    const a = g.mune[n0], b = g.edge[n0 + 1];
+    ctx.fillStyle = color === 'shira' ? '#c8b088' : '#1c1612';
+    ctx.fillRect(a[0], a[1] - m - 1, Math.max(4, g.len * 0.012), b[1] - a[1] + m * 2 + 2);
+  };
+
+  G.STAGES.saya = {
+    enter() {
+      this.phase = 'wood'; this.prog = B.NAKAGO; this.devs = []; this.trail = [];
+      this.koshirae = (G.S.flow || []).includes('tsuka');
+      ui.title(G.stageTitle('saya'), '');
+      ui.actions([]);
+      G.intro('saya', () => this.chooseWood());
+    },
+    chooseWood() {
+      ui.objective('選擇刀鞘的木材。');
+      choiceCard('刀鞘（鞘）', '刀鞘要用哪一種木頭？', [
+        { id: 'ho', name: G.t('朴の木'), desc: '輕而軟，紋理細密。', svg: swatch('#d8c49a', '#9c8458') },
+        { id: 'hinoki', name: G.t('檜'), desc: '香氣好、耐腐朽，是高級的建材。', svg: swatch('#e8cf9a', '#a88a50') },
+        { id: 'take', name: '竹', desc: '堅韌、到處都有。', svg: swatch('#a8b878', '#5a6a30') },
+      ], (id) => {
+        const ok = id === 'ho'; G.S.k.sayaWood = ok ? 1 : 0.35;
+        const text = {
+          ho: '朴木（朴の木）軟，刀身進出都不會被刮傷；幾乎不含油脂，不會讓刀生鏽；還能隨天氣吸放濕氣，保護刀身。',
+          hinoki: '檜木（檜）含有芳香的油脂，長期放在裡面的刀反而容易生鏽。刀鞘匠（鞘師）幫你換成了朴木（朴の木）。',
+          take: '竹子乾燥時會裂，彎曲的槽也很難挖得平順。刀鞘匠（鞘師）幫你換成了朴木（朴の木）。',
+        }[id];
+        explain('刀鞘（鞘）', ok ? '朴木，正確' : '不太對', text, ok, () => this.startCarve(), '開始挖槽');
+      });
+    },
+    startCarve() {
+      this.phase = 'carve'; this.prog = B.NAKAGO + 0.01; this.devs = []; this.trail = [];
+      ui.objective('沿著虛線挖槽：在鞘口（左邊）按住左鍵，一路拖到鞘尾（右邊）。越貼近虛線越好。');
+    },
+    geom() { const { W, H } = R.size(); return B.geom(W * 0.04, H * 0.42, W * 0.92, H * 0.12, (G.S.sori || 0) * (W * 0.92) / 70); },
+    pointerDown(x, y) { if (this.phase === 'carve') this.pointerMove(x, y); },
+    pointerMove(x, y) {
+      if (this.phase !== 'carve' || !G.input.down) return;
+      const g = this.geom(), s = (x - g.x0) / g.len;
+      if (s < this.prog - 0.03 || s > this.prog + 0.06) return; // 要一路連續挖過去
+      const c = g.at(G.clamp(s, 0, 1), 0.5), dev = Math.abs(y - c[1]) / g.wid;
+      if (s > this.prog) { this.prog = s; this.devs.push(dev); this.trail.push([x, y]); if (Math.random() < 0.3) G.audio.scrape(20, 0.8); }
+      if (this.prog >= 0.985) this.carved();
+    },
+    carved() {
+      this.phase = 'glue';
+      const mean = this.devs.reduce((a, b) => a + b, 0) / Math.max(1, this.devs.length);
+      const sc = G.clamp(1 - (mean - 0.06) / 0.35, 0, 1);
+      G.S.k.carveScore = sc;
+      ui.toast(sc > 0.8 ? '槽挖得很順，刀身剛好貼合。' : sc > 0.5 ? '有些地方偏了，刀進出時會碰到鞘壁。' : '槽歪得厲害：刀會刮傷，鞘也可能裂開。', sc > 0.8 ? 'good' : 'warn', 3000);
+      choiceCard('刀鞘（鞘）', '兩半挖好了，要用什麼把它們黏起來？', [
+        { id: 'sokui', name: G.t('続飯'), desc: '把煮熟的飯粒搗成糊。', svg: swatch('#f0ece0', '#b8b0a0') },
+        { id: 'nikawa', name: '動物膠（膠）', desc: '熬煮獸皮做成的膠，非常牢固。', svg: swatch('#c89a50', '#6a4a20') },
+        { id: 'kugi', name: '鐵釘', desc: '用幾根細釘固定。', svg: swatch('#8d8d8b', '#2b2b2a') },
+      ], (id) => {
+        const ok = id === 'sokui'; G.S.k.sayaGlue = ok ? 1 : 0.3;
+        const text = {
+          sokui: '米糊（続飯）黏得牢，卻又能在需要保養、修理時用刀輕輕剖開，不傷木頭。刀鞘一直都是這樣黏的。',
+          nikawa: '動物膠黏得太死，以後要剖開清理鞘裡的鏽或灰塵時，木頭會跟著裂。刀鞘匠（鞘師）幫你換成了米糊（続飯）。',
+          kugi: '鐵釘會生鏽、讓刀身跟著生鏽，釘子也會把薄薄的鞘壁撐裂。刀鞘匠（鞘師）幫你換成了米糊（続飯）。',
+        }[id];
+        explain('刀鞘（鞘）', ok ? '米糊，正確' : '不太對', text, ok, () => (this.koshirae ? this.chooseColor() : this.finish('shira')), this.koshirae ? '上漆' : '完成');
+      });
+    },
+    chooseColor() {
+      const sw = (c) => swatch(c[0], c[1]);
+      choiceCard('刀鞘（鞘）', '刀鞘要上什麼漆？', [
+        { id: 'ro', name: G.t('呂色'), desc: '反覆塗黑漆再研磨，亮得像鏡子。最正式。', svg: sw(SAYA_COL.ro) },
+        { id: 'shu', name: G.t('朱塗'), desc: '鮮豔的朱紅色，非常顯眼。', svg: sw(SAYA_COL.shu) },
+        { id: 'ishime', name: G.t('石目'), desc: '表面做出石頭般的顆粒，耐刮、不滑手。', svg: sw(SAYA_COL.ishime) },
+      ], (id) => this.finish(id), '漆可以防潮、保護木頭。顏色只是喜好，不影響分數。');
+    },
+    finish(color) {
+      const k = G.S.k;
+      k.sayaColor = color;
+      k.sayaScore = (k.sayaWood + k.carveScore + k.sayaGlue) / 3;
+      this.phase = 'done';
+      ui.card({
+        kicker: '刀鞘（鞘）', title: color === 'shira' ? '素木刀鞘（白鞘）完成' : '刀鞘完成',
+        body: `<p>${color === 'shira' ? '素面的朴木刀鞘，適合長期保存刀身。' : '刀收進上了漆的刀鞘，整把刀完成了。'}</p>`,
+        buttons: [{ label: G.nextLabel(), primary: true, onClick: () => G.nextStage() }],
+      });
+    },
+    update() { if (this.phase === 'carve') ui.status([['挖槽進度', `${Math.round(((this.prog - B.NAKAGO) / (0.985 - B.NAKAGO)) * 100)}%`]]); else ui.status([]); },
+    render(ctx) {
+      G.benchBg(ctx, 0.5);
+      if (this.phase === 'wood' || this.phase === 'done') { R.vignette(ctx, 0.5); return; }
+      const g = this.geom();
+      K.drawSaya(ctx, g, 'shira');
+      // 刀身中線（要挖的槽）
+      ctx.save(); ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(60,40,20,0.7)'; ctx.lineWidth = 1.5; ctx.beginPath();
+      for (let s = B.NAKAGO; s <= 0.99; s += 0.01) { const p = g.at(s, 0.5); s === B.NAKAGO ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]); }
+      ctx.stroke(); ctx.restore();
+      // 已挖的槽
+      if (this.trail.length > 1) {
+        ctx.strokeStyle = 'rgba(70,45,20,0.85)'; ctx.lineWidth = g.wid * 0.35; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath(); this.trail.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke();
+      }
+      if (this.phase === 'carve') {
+        const p = g.at(this.prog, 0.5);
+        ctx.fillStyle = '#ffc070'; ctx.beginPath(); ctx.arc(p[0], p[1], 5, 0, 7); ctx.fill();
+      }
+      R.vignette(ctx, 0.5);
+    },
+  };
 })(window.G);

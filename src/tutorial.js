@@ -77,6 +77,9 @@
       { text: '磨<b>前段</b>（離護手遠）會讓重心往手邊移；磨<b>後段</b>會讓重心往前移。兩種都會減輕重量。<br>先磨比較重的那一把。', el: () => '#actions', done: () => S('hushou').grinds >= 3 },
       { text: '看右邊：<b>重量差 6 g 以內、重心差 0.3 cm 以內</b>都變綠色，就按「配對完成」。', el: () => '#status' },
     ],
+    saya: [
+      { text: '從<b>鞘口</b>（左邊的亮點）按住左鍵，沿著<b>虛線</b>一路拖到右邊的鞘尾。<br>要連續拖過去，越貼近虛線，刀身越貼合。', at: () => { const st = S('saya'), g = st.geom(), p = g.at(st.prog, 0.5); return { x: p[0], y: p[1], r: 40 }; }, done: () => S('saya').phase !== 'carve' },
+    ],
     habaki: [
       { text: '刀鎺（鎺）剛套上，還很鬆，和刀肩（区）之間有縫。<br>按 <kbd>H</kbd> 用小鎚<b>敲緊</b>。', el: () => act('KeyH'), done: () => S('habaki').hits >= 1 },
       { text: '敲緊之後按 <kbd>T</kbd> <b>試裝</b>，看看手感。<br>下方的鬆緊計會標出目前的位置。', el: () => act('KeyT'), done: () => S('habaki').tests >= 1 },

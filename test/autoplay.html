@@ -62,6 +62,16 @@ function quench() {
   for (let i = 0; i < 140; i++) st.update(0.05);
   tick();
 }
+function saya(color) {
+  G.ui.closeCard();
+  const st = G.STAGES.saya; G.S.k.sayaWood = 1; st.startCarve(); tick();
+  const g = st.geom(); G.input.down = true;
+  for (let i = 0; i <= 200 && st.phase === 'carve'; i++) { const s = G.Blade.NAKAGO + (i / 200) * (1 - G.Blade.NAKAGO); const p = g.at(s, 0.5); st.pointerMove(p[0], p[1] + 3); }
+  G.input.down = false;
+  if (st.phase !== 'glue') throw new Error('挖槽沒完成 ' + st.prog);
+  G.ui.closeCard(); G.S.k.sayaGlue = 1; st.finish(color); G.ui.closeCard();
+  log('   刀鞘 carve=' + G.S.k.carveScore.toFixed(2) + ' score=' + G.S.k.sayaScore.toFixed(2));
+}
 function run() {
   try {
     step('newGame / 選鋼', () => {
@@ -145,6 +155,7 @@ function run() {
       if (!G.S.k.mekugiDone) throw new Error('mekugi');
       log('   maki=' + G.S.k.makiScore.toFixed(2) + ' assembly=' + G.S.k.assemblyScore.toFixed(2) + ' orderMistakes=' + G.S.k.orderMistakes);
     });
+    step('刀鞘', () => { G.goto('saya'); saya('ro'); });
     step('鑑定', () => {
       G.goto('result');
       const r = G.STAGES.result.score();
@@ -227,7 +238,7 @@ function run() {
       if (!G.S.machine) throw new Error('砂輪沒有標記機械工法');
       G.S.machine = false; // 這把仍要給武士（不要求手工）
       tg.next = tg.stones.length - 1; tg.active = tg.stones[tg.next]; tg.complete(); G.ui.closeCard();
-      G.nextStage(); G.ui.closeCard(); G.S.mei = '測試'; G.nextStage();
+      G.nextStage(); G.ui.closeCard(); G.S.mei = '測試'; G.nextStage(); saya('shira'); G.nextStage();
       const r = G.STAGES.result.r;
       log('   短刀 ' + r.grade + ' ' + r.total + '点　錢 ' + d.money + '　名聲 ' + d.rep + '　弟子熟練度 ' + d.apprentices[0].skill.toFixed(1));
     });

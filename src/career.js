@@ -25,7 +25,7 @@
   function fresh() {
     return {
       v: 1, day: 1, money: 300, rep: 0, tutorialDone: false, forge: 1, bellows: 1,
-      skills: { hammer: 10, fire: 10, polish: 10 }, inv: { charcoal: 20, bar: 1, tama_low: 0, tama_mid: 0, tama_high: 0, jia: 0 },
+      skills: { hammer: 10, fire: 10, polish: 10, clay: 10 }, inv: { charcoal: 20, bar: 1, tama_low: 0, tama_mid: 0, tama_high: 0, jia: 0 },
       orders: [], active: null, seenTut: {}, made: 0, history: [],
       apprentices: [], machines: { airHammer: false, grinder: false },
     };
@@ -52,6 +52,7 @@
     hammer: { name: '敲打', up: '落點更準、每一鎚更有效、熔接更不會失手。' },
     fire: { name: '看火', up: '不開補助也看得出火色，淬火更不容易裂、更容易燒硬。' },
     polish: { name: '研磨', up: '研磨更快，選錯砥石時更早想起正確的順序。' },
+    clay: { name: '塗土', up: '燒刃土塗得更勻，刃紋的顆粒（沸・匂）更細緻，鑑定時刃紋分數更高。' },
   };
   C.skillUp = function (k, amt) {
     if (!G.S || G.S.mode === 'tutorial') return;
@@ -189,7 +190,7 @@
       const tab = (id, name) => `<a class="hub-tab${this.tab === id ? ' on' : ''}" data-tab="${id}">${name}</a>`;
       let body = `<div class="hub-stats">
           <span>第 <b>${d.day}</b> 天</span><span>💰 <b>${d.money}</b> 文</span><span>名聲 <b>${d.rep}</b></span>
-          <span>敲打 Lv <b>${C.level('hammer')}</b>・看火 Lv <b>${C.level('fire')}</b>・研磨 Lv <b>${C.level('polish')}</b></span><span>弟子 <b>${d.apprentices.length}</b></span><span>🔥 ${FORGE_NAME[d.forge]}・${BELLOWS_NAME[d.bellows]}</span><span>木炭 <b>${Math.floor(d.inv.charcoal)}</b> 袋</span>
+          <span>敲打 Lv <b>${C.level('hammer')}</b>・看火 Lv <b>${C.level('fire')}</b>・研磨 Lv <b>${C.level('polish')}</b>・塗土 Lv <b>${C.level('clay')}</b></span><span>弟子 <b>${d.apprentices.length}</b></span><span>🔥 ${FORGE_NAME[d.forge]}・${BELLOWS_NAME[d.bellows]}</span><span>木炭 <b>${Math.floor(d.inv.charcoal)}</b> 袋</span>
         </div><div class="hub-tabs">${tab('orders', '訂單')}${tab('shop', '採購')}${tab('upgrade', '設備')}${tab('staff', '人手')}${tab('log', '紀錄')}</div><div class="hub-body">`;
       if (this.tab === 'orders') {
         body += d.orders.map((o, i) => {
