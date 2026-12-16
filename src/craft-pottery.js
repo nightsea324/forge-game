@@ -163,8 +163,7 @@
       const L = this.layout(), last = this.last || [x, y]; this.last = [x, y];
       if (this.phase !== 'shape') return;
       const dx = x - last[0], dy = y - last[1], sp = Math.hypot(dx, dy);
-      const lim = G.S.hard ? 16 : 26;
-      if (sp > lim) { this.wobble += (sp - lim) * 0.012 * (G.S.hard ? 1.8 : 1); } // 太急
+      if (sp > 26) { this.wobble += (sp - 26) * 0.012; } // 太急
       const i = Math.round(((L.by - y) / (this.h * L.H0)) * (NR - 1));
       if (dy < -1 && Math.abs(dx) < Math.abs(dy) * 1.5) { // 往上拉
         const th = this.thick();
@@ -348,7 +347,7 @@
       if (this.reduce) this.T -= dt * 4; // 還原時燃燒不完全，溫度較難升
       const rate = (this.T - before) / dt; // 每秒升溫
       this.time += dt; this.maxT = Math.max(this.maxT, this.T);
-      if (this.T < 650 && rate > (G.S.hard ? 18 : 28)) { this.fast += dt; if (!this.fastWarned && this.fast > 0.6) { this.fastWarned = true; ui.toast('升溫太快了！600°C 以前坯體裡還有水氣，石英也在約 573°C 轉化膨脹——太急會裂。', 'warn', 4000); } }
+      if (this.T < 650 && rate > 28) { this.fast += dt; if (!this.fastWarned && this.fast > 0.6) { this.fastWarned = true; ui.toast('升溫太快了！600°C 以前坯體裡還有水氣，石英也在約 573°C 轉化膨脹——太急會裂。', 'warn', 4000); } }
       if (Math.abs(this.T - this.peak) <= 25) { this.soak += dt; if (this.reduce && this.T > 1000) this.reduceTime += dt; }
       if (this.T > this.peak + 40) { this.over += dt; if (!this.overWarned) { this.overWarned = true; ui.toast('溫度超過頂溫了，釉會流、坯體可能軟化變形。', 'bad', 3000); } }
       this.hist.push(this.T); if (this.hist.length > 600) this.hist.shift();

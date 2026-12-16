@@ -12,7 +12,11 @@
 
 ## 測試
 - 自動通關測試：http://127.0.0.1:8765/test/autoplay.html （無頭執行：Chrome `--headless=new --dump-dom` 後讀 `<pre id="log">`，最後一行應為 ALL PASSED）
+- 開發者後門：網址加 `#dev` 會全部解鎖（`G.Career.devUnlock()`），寫在工房存檔裡。
 - 跳關：`#stage=<id>&skip`，可加 `&blade=baat`（刀種）與 `&mode=career`
+
+## 設計原則
+- 不用懲罰或負面隨機製造難度；不靠特效、跳字、文字敘述製造成就感，要靠讓玩家想繼續做的誘因。
 
 ## 文字規則
 - 日文術語一律寫成「中文（日文）」，同一段文字只在第一次出現時加括號。新術語先加到 `data/knowledge.js` 的 `G.TERMS`。

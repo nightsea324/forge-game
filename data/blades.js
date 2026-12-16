@@ -146,15 +146,15 @@
   G.chooseBlade = function (onPick) {
     const unlocked = (b) => b.enabled;
     const list = G.BLADES.filter((b) => !b.orderOnly);
-    const badge = (b) => (!b.enabled ? '<div class="soon">尚未開放</div>' : G.Career && !G.Career.ready(b) ? `<div class="soon hard">沒練過・很難</div>` : '');
+    const badge = (b) => (!b.enabled ? '<div class="soon">尚未開放</div>' : G.Career && !G.Career.ready(b) ? `<div class="soon hard">建議先做「${G.blade(b.prereq).name}」</div>` : '');
     const opt = (b) => `<div class="choice blade-choice${b.enabled ? '' : ' locked'}" data-id="${b.id}">
-      <h4>${b.name}</h4><div class="region">${b.region}</div><p>${b.desc}</p>${badge(b)}${G.Career && b.enabled && !G.Career.ready(b) ? `<p class="dim">建議先做好「${G.blade(b.prereq).name}」</p>` : ''}</div>`;
+      <h4>${b.name}</h4><div class="region">${b.region}</div><p>${b.desc}</p>${badge(b)}</div>`;
     G.ui.card({
       kicker: '自由鍛造',
       title: '這一次要做什麼？',
       wide: true,
       body: `<div class="choices blades">${list.map(opt).join('')}</div>
-        <p class="dim">自由練習不花錢、不計名聲。每一種都能做，但還沒練熟前一種的話，火候、手感都很難掌握。</p>`,
+        <p class="dim">自由練習不花錢、不計名聲。每一種都能做；建議照順序，從簡單的開始。</p>`,
       buttons: [{ label: '返回', onClick: () => G.goto('title') }],
       mount: (body) => body.querySelectorAll('.choice').forEach((el) => el.addEventListener('click', () => {
         const b = G.blade(el.dataset.id);

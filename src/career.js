@@ -7,7 +7,7 @@
   C.PRICE = { clay: 30, bar: 40, tama_low: 120, tama_mid: 220, tama_high: 380, jia: 160 };
   C.UPGRADE = {
     forge: [null, { lv: 2, cost: 600, name: '改良爐床', desc: '最高溫約 1400°C，熔接容易多了。' }, { lv: 3, cost: 1800, name: '大火床', desc: '最高溫約 1480°C，白熱也不費力。' }],
-    bellows: [null, { lv: 2, cost: 400, name: '箱式風箱', desc: '火力比皮囊穩定得多。' }, { lv: 3, cost: 1200, name: '大型箱式風箱', desc: '火力幾乎不會忽大忽小。' }],
+    bellows: [null, { lv: 2, cost: 400, name: '箱式風箱', desc: '送風量大，爐溫升得更快。' }, { lv: 3, cost: 1200, name: '大型箱式風箱', desc: '送風量最大，一下子就燒到白熱。' }],
   };
   const FORGE_NAME = ['', '小土爐', '改良爐床', '大火床'], BELLOWS_NAME = ['', '皮囊風箱', '箱式風箱', '大型箱式風箱'];
   const MATERIAL_NAME = { clay: '陶土・瓷土（一份）', bar: '現成鋼條', tama_low: '雜鋼', tama_mid: '玉鋼（二級）', tama_high: '玉鋼（一級）', jia: '熟鐵＋高碳鋼（一對份）' };
@@ -48,10 +48,26 @@
   C.reset = function () { const seen = C.data.seenTut, tut = C.data.tutorialDone; C.data = fresh(); C.data.tutorialDone = tut; C.data.seenTut = seen; C.save(); };
   C.load();
 
+  // 開發者後門：網址加上 #dev（或在主控台呼叫 G.Career.devUnlock()）就全部解鎖
+  C.devUnlock = function () {
+    const d = C.data;
+    d.tutorialDone = true; d.money = 99999; d.rep = 200; d.forge = 3; d.bellows = 3;
+    d.machines = { airHammer: true, grinder: true };
+    if (d.apprentices.length < 2) d.apprentices = [{ name: '太郎', skill: 80, day: d.day }, { name: '小春', skill: 80, day: d.day }];
+    Object.keys(d.skills).forEach((k) => (d.skills[k] = 100));
+    d.learnedItems = d.learnedItems || {};
+    G.BLADES.forEach((b) => { if (b.flow) d.learnedItems[b.id] = d.day; });
+    ['bar', 'tama_low', 'tama_mid', 'tama_high', 'jia', 'clay'].forEach((k) => (d.inv[k] = 99));
+    d.mastery = d.mastery || {};
+    Object.keys(G.STAGES).forEach((id) => { if (G.STAGES[id].quickDo) d.mastery[id] = 3; });
+    C.genOrders(); C.save();
+    ui.toast('🔧 開發者模式：全部解鎖（錢、材料、設備、弟子、機器、熟練度、所有刀種與器物、快速完成）。', 'note', 6000);
+  };
+
   // ---------- 設備與熟練度 ----------
   C.equip = function () {
-    if (!G.S || G.S.mode === 'tutorial') return { maxT: 1480, wob: 10 };
-    return { maxT: [0, 1300, 1400, 1480][C.data.forge], wob: [0, 90, 45, 15][C.data.bellows] };
+    if (!G.S || G.S.mode === 'tutorial') return { maxT: 1480, rate: 0.6 };
+    return { maxT: [0, 1300, 1400, 1480][C.data.forge], rate: [0, 0.35, 0.5, 0.7][C.data.bellows] };
   };
   C.SKILL = {
     hammer: { name: '敲打', up: '落點更準、每一鎚更有效、熔接更不會失手。' },
@@ -73,7 +89,6 @@
   // 做出 70 分以上就算「做好過」；做好前一種，下一種就順手了
   C.learned = (id) => !!(C.data.learnedItems || {})[id];
   C.ready = (b) => !b.prereq || C.learned(b.prereq) || C.learned(b.id);
-  C.hardOf = (b) => (C.ready(b) ? 0 : 1);
   C.learn = function (id) {
     const d = C.data; d.learnedItems = d.learnedItems || {};
     if (d.learnedItems[id]) return [];
@@ -143,14 +158,6 @@
 
   C.accept = function (o, sure) {
     const b = G.blade(o.blade);
-    if (!sure && !C.ready(b)) {
-      ui.card({
-        kicker: '挑戰', title: `你還沒做好過「${G.blade(b.prereq).name}」`,
-        body: `<p>「${b.name}」需要的火候和手感，要先在「${G.blade(b.prereq).name}」上練熟才掌握得住。現在硬做的話：火會忽大忽小、敲打容易偏、淬火也更容易失敗或裂開——材料費可能就白花了。</p><p class="dim">建議先接「${G.blade(b.prereq).name}」的單，做出 70 分以上，這一種就會變順手。</p>`,
-        buttons: [{ label: '還是要挑戰', onClick: () => C.accept(o, true) }, { label: '先不要', primary: true, onClick: () => G.STAGES.workshop.show() }],
-      });
-      return;
-    }
     if (!C.materialOk(b)) { ui.toast(`材料不夠：需要「${b.material === 'tama' ? '玉鋼或雜鋼（同一等級）' : MATERIAL_NAME[b.material]}」×${b.matQty || 1}。先到採購買。`, 'warn', 3000); return; }
     const start = (grade) => {
       const key = b.material === 'tama' ? 'tama_' + grade : b.material;
@@ -203,10 +210,8 @@
       if (d.streak >= 2) out.streakBonus = Math.round(pay * Math.min(0.5, 0.1 * (d.streak - 1)));
       // 小費：做得越好越可能拿到，金額不固定
       if (r.total >= 90 || (r.total >= 78 && Math.random() < 0.5)) out.tip = Math.round((pay * G.rand(0.15, r.total >= 90 ? 0.6 : 0.35)) / 10) * 10;
-      out.react = pick(r.total >= 88 ? REACT.great : REACT.good);
     } else {
       pay = Math.round(o.pay * 0.3); rep = -3; d.streak = 0;
-      out.react = pick(REACT.bad);
       out.lines.push(`<p class="warn">${cl.name}不太滿意（${r.total < o.min ? `要求 ${o.min} 分以上` : `沒做到「${REQ_TEXT[o.req]}」`}），只肯付三成。</p>`);
     }
     if (late && !broken) { pay = Math.round(pay * 0.7); out.tip = 0; out.streakBonus = 0; rep -= 2; out.lines.push('<p class="warn">晚交了，酬勞打七折、名聲也受影響。</p>'); }
@@ -256,11 +261,11 @@
       let body = `<div class="hub-stats">
           <span>第 <b>${d.day}</b> 天</span><span>💰 <b>${d.money}</b> 文</span><span>名聲 <b>${d.rep}</b></span>
           <span>敲打 Lv <b>${C.level('hammer')}</b>・看火 Lv <b>${C.level('fire')}</b>・研磨 Lv <b>${C.level('polish')}</b>・塗土 Lv <b>${C.level('clay')}</b>・拉坯 Lv <b>${C.level('throw')}</b></span><span>弟子 <b>${d.apprentices.length}</b></span><span>🔥 ${FORGE_NAME[d.forge]}・${BELLOWS_NAME[d.bellows]}</span>
-        </div>${C.nextChallenges().map((x) => `<div class="repline"><span>下一個挑戰：<b>${x.name}</b></span><span class="dim">做出一件 70 分以上的「${G.blade(x.prereq).name}」就會順手</span></div>`).join('')}<div class="hub-tabs">${tab('orders', '訂單')}${tab('shop', '採購')}${tab('upgrade', '設備')}${tab('staff', '人手')}${tab('ach', '成就')}${tab('log', '紀錄')}</div><div class="hub-body">`;
+        </div>${C.nextChallenges().map((x) => `<div class="repline"><span>下一個挑戰：<b>${x.name}</b></span><span class="dim">做出一件 70 分以上的「${G.blade(x.prereq).name}」就會順手</span></div>`).join('')}<div class="hub-tabs">${tab('orders', '訂單')}${tab('shop', '採購')}${tab('upgrade', '設備')}${tab('staff', '人手')}${tab('log', '紀錄')}</div><div class="hub-body">`;
       if (this.tab === 'orders') {
         body += d.orders.map((o, i) => {
           const b = G.blade(o.blade), cl = client(o.client), ok = C.materialOk(b);
-          return `<div class="hub-row${C.ready(b) ? '' : ' hard'}"><div><h4>${b.craft === 'pottery' ? '〔陶藝〕' : '〔鍛冶〕'}${b.name}${C.ready(b) ? '' : '<span class="tag-hard">沒練過・很難</span>'}　<small>${cl.name}</small></h4>
+          return `<div class="hub-row${C.ready(b) ? '' : ' hard'}"><div><h4>${b.craft === 'pottery' ? '〔陶藝〕' : '〔鍛冶〕'}${b.name}${C.ready(b) ? '' : '<span class="tag-hard">建議先做「${G.blade(b.prereq).name}」</span>'}　<small>${cl.name}</small></h4>
             <p>${cl.want}</p><p class="dim">最低 ${o.min} 分${o.req ? `・要求：${REQ_TEXT[o.req]}` : ''}・${b.days ? `約 ${b.days} 天` : '當天完成'}・期限第 ${o.deadline} 天・材料：${!b.material ? '客人帶刀來' : (b.material === 'tama' ? '玉鋼或雜鋼' : MATERIAL_NAME[b.material]) + ((b.matQty || 1) > 1 ? ` ×${b.matQty}` : '')}${ok ? '' : '（缺）'}</p></div>
             <div class="hub-right"><b>${o.pay} 文</b><button class="btn primary" data-accept="${i}">接單</button></div></div>`;
         }).join('') || '<p class="dim">今天沒有訂單。休息一天看看。</p>';
@@ -283,9 +288,6 @@
           ? `<div class="hub-row"><div><h4>${m.name}（已購置）</h4><p class="dim">${m.desc}</p></div></div>`
           : `<div class="hub-row"><div><h4>${m.name}</h4><p>${m.desc}</p></div><div class="hub-right"><b>${m.cost} 文</b><button class="btn" data-machine="${k}" ${d.money < m.cost ? 'disabled' : ''}>購置</button></div></div>`).join('');
         body += Object.entries(C.SKILL).map(([k, sk]) => `<p class="dim">${sk.name}熟練度 ${Math.floor(d.skills[k])} / 100（Lv ${C.level(k)}）：${sk.up}</p>`).join('');
-      } else if (this.tab === 'ach') {
-        const got = d.ach || {};
-        body += `<p class="dim">已達成 ${Object.keys(got).length} / ${G.ACH.length}</p>` + G.ACH.map((a) => `<div class="hub-row"><div><h4>${got[a.id] ? '🏆' : '🔒'} ${a.name}</h4><p class="dim">${a.desc}${got[a.id] ? `・第 ${got[a.id]} 天達成` : ''}</p></div><div class="hub-right">${a.reward ? `<b>${a.reward} 文</b>` : ''}</div></div>`).join('');
       } else if (this.tab === 'staff') {
         body += d.apprentices.map((a) => `<div class="hub-row"><div><h4>弟子　${a.name}</h4><p class="dim">熟練度 ${Math.floor(a.skill)} / 100（Lv ${Math.floor(a.skill / 20) + 1}）・第 ${a.day} 天入門・每天工錢 ${G.Staff.WAGE} 文</p></div></div>`).join('');
         if (d.apprentices.length < G.Staff.MAX) body += `<div class="hub-row"><div><h4>收弟子</h4><p>弟子可以幫你<b>向鎚</b>（你指點落點、他揮大鎚，打長和塑形快很多），也可以代做<b>分選鋼片、折疊鍛打、研磨</b>。做越多越熟練。塗土和淬火是刀匠的命脈，只能親手做。</p></div><div class="hub-right"><b>${G.Staff.HIRE} 文</b><button class="btn" data-hire="1" ${d.money < G.Staff.HIRE ? 'disabled' : ''}>收弟子</button></div></div>`;

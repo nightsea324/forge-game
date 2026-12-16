@@ -55,11 +55,6 @@
     const a = ST.best(), sk = a.skill / 100;
     ST.train(a, 0.25);
     setTimeout(() => G.impact(x + 12, y, temp, 0.8), 160);
-    if (Math.random() < 0.14 * (1 - sk)) {
-      G.S.flaws.crack += 0.015;
-      ui.toast(`${a.name}的大鎚打偏了一下。`, 'warn', 1300);
-      return { power: 1, miss: true };
-    }
     return { power: 1.5 + sk * 0.4, miss: false };
   };
 

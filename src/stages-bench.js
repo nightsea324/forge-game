@@ -530,7 +530,7 @@
       const S = G.S, r = this.score(), b = G.curBlade();
       this.r = r;
       const cls = (v) => (v >= 0.75 ? 'good' : v >= 0.45 ? 'warn' : 'bad');
-      const rows = r.items.map((it, i) => `<tr class="rv" style="animation-delay:${0.15 + i * 0.09}s"><td>${it[0]}</td><td>${it[1]}</td><td class="${cls(it[2])}"><span class="bar"><i class="${cls(it[2])}" style="--w:${Math.round(it[2] * 100)}%;animation-delay:${0.2 + i * 0.09}s"></i></span>${Math.round(it[2] * 100)}</td></tr>`).join('');
+      const rows = r.items.map((it, i) => `<tr><td>${it[0]}</td><td>${it[1]}</td><td class="${cls(it[2])}">${Math.round(it[2] * 100)}</td></tr>`).join('');
       const desc = S.pot && S.pot.fire ? [b.name, G.Pottery.CLAYS[S.pot.clay].name, G.Pottery.GLAZES[S.pot.glaze] && G.Pottery.GLAZES[S.pot.glaze].name].filter(Boolean).join('・') : [S.mei ? `銘「${S.mei}」` : b.name, S.hamonInfo ? G.t(S.hada) : '', S.hamonInfo ? G.t(S.hamonInfo.type) : '',
         G.Blade.P.soriK > 0.5 ? `弧度（反り） ${S.sori.toFixed(1)} cm` : '', S.construction ? G.t({ kobuse: '甲伏せ', honsanmai: '本三枚', maru: '丸鍛え' }[S.construction]) : '',
         S.temper ? `回火：刃口${G.temperColor(S.temper.te).name}・刀背${G.temperColor(S.temper.ts).name}` : ''].filter(Boolean).join('・');
@@ -550,10 +550,9 @@
         if (un.length) out = { unlocks: un, free: true };
         buttons = [{ label: b.craft === 'pottery' ? '再做一件' : '再鍛一振', primary: true, onClick: () => G.chooseBlade() }, { label: '回標題', onClick: () => G.goto('title') }];
       }
-      const n = r.items.length, reveal = 300 + n * 90 + 500;
       ui.card({
         kicker: '鑑定書',
-        title: `鑑定　<span id="res-total" class="res-total">0</span> 点`,
+        title: `${r.grade}　—　${r.total} 点`,
         wide: true,
         body: `<div class="final-wrap"><canvas id="final-blade" width="900" height="200"></canvas></div>
           <p class="center">${desc}</p>
@@ -562,46 +561,24 @@
           <p class="dim">鍛冶筆記（鍛冶帳）記錄了 ${G.learned.length} / ${Object.keys(G.KNOW).length} 項知識（Tab 查看）。</p>`,
         mount: (bd) => {
           setTimeout(() => this.drawFinal(bd.querySelector('canvas')), 30);
-          // 揭曉：分數跳動 → 蓋印 → 結算
-          const tot = document.getElementById('res-total');
-          setTimeout(() => G.countUp(tot, 0, r.total, 900, null, () => {
-            const good = r.total >= 75 && !/失敗|有傷/.test(r.grade);
-            G.stamp(bd.parentNode, r.grade, good);
-            if (good) setTimeout(() => G.audio.chime(r.total >= 90), 420);
-            if (out && out.free) setTimeout(() => { G.celebrate(null, null, 60, true); G.audio.chime(true); G.pop(`${out.unlocks[0].name} 變順手了！`, 'gold'); }, 900);
-            else if (out) setTimeout(() => this.animateSettle(bd, out), 900);
-          }), reveal);
         },
         buttons,
       });
     },
     settleHtml(o) {
       const C = G.Career, lines = o.lines.filter(Boolean).join('');
-      const row = (lab, v, cls, id) => v ? `<div class="srow ${cls || ''}"><span>${lab}</span><b data-to="${v}" id="${id}">0</b> 文</div>` : '';
+      const row = (lab, v, cls) => v ? `<div class="srow ${cls || ''}"><span>${lab}</span><b>${v}</b> 文</div>` : '';
       const nx = C.nextChallenges();
       return `<div class="settle${o.ok ? ' ok' : ''}">
-        ${o.react ? `<p class="react">${o.client}：${o.react}</p>` : ''}${lines}
+        <p>${o.client}${o.ok ? '收下了。' : '的回應：'}</p>${lines}
         ${row('酬勞', o.pay, '', 's-pay')}${row('小費', o.tip, 'tip', 's-tip')}${row(`連續好評 ×${C.data.streak}`, o.streakBonus, 'tip', 's-streak')}
-        <div class="srow total"><span>存款</span><b id="s-money">${o.moneyBefore}</b> 文</div>
-        <div class="repline"><span>名聲 ${o.rep >= 0 ? '+' : ''}${o.rep}　<b id="s-rep">${o.repBefore}</b></span></div>
+        <div class="srow total"><span>存款</span><b>${o.moneyAfter}</b> 文</div>
+        <div class="repline"><span>名聲 ${o.rep >= 0 ? '+' : ''}${o.rep}（現在 <b>${o.repAfter}</b>）</span></div>
         ${G.Staff ? '' : ''}${this.unlockHtml(o.unlocks)}
         ${!o.unlocks.length && nx.length ? `<p class="dim">下一個挑戰：${nx.map((x) => `「${x.name}」（先做好「${G.blade(x.prereq).name}」）`).join('、')}</p>` : ''}
       </div>`;
     },
-    unlockHtml(list) { return (list || []).map((x) => `<div class="unlock">🔓 你掌握了訣竅——<b>${x.name}</b> 變順手了！去接它的單吧。</div>`).join(''); },
-    animateSettle(bd, o) {
-      let t = 0;
-      ['s-pay', 's-tip', 's-streak'].forEach((id) => {
-        const el = document.getElementById(id); if (!el) return;
-        setTimeout(() => { G.countUp(el, 0, +el.dataset.to, 500); G.audio.coin(); if (id !== 's-pay') G.pop(`+${el.dataset.to} 文`, 'gold'); }, t); t += 450;
-      });
-      setTimeout(() => {
-        G.countUp(document.getElementById('s-money'), o.moneyBefore, o.moneyAfter, 700);
-        G.countUp(document.getElementById('s-rep'), o.repBefore, o.repAfter, 700);
-        for (let i = 0; i < 4; i++) setTimeout(() => G.audio.coin(), i * 110);
-      }, t);
-      if (o.unlocks.length) setTimeout(() => { G.celebrate(null, null, 60, true); G.audio.chime(true); G.pop(`${o.unlocks[0].name} 變順手了！`, 'gold'); }, t + 900);
-    },
+    unlockHtml(list) { return (list || []).map((x) => `<div class="unlock">建議的下一步：<b>${x.name}</b></div>`).join(''); },
     drawFinal(cv) {
       const S = G.S, x = cv.getContext('2d');
       const saya = S.k && S.k.sayaScore != null, CH = saya ? 260 : 200;

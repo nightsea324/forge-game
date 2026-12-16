@@ -5,7 +5,7 @@
 
   // ---------- 共用：火床與鋼的溫度模擬 ----------
   // 敲打熟練度 0..1：師傅示範時是滿的
-  G.hammerSkill = () => G.skill('hammer') * (G.S && G.S.hard ? 0.4 : 1);
+  G.hammerSkill = () => G.skill('hammer');
 
   const F = (G.Forge = {
     fire: 900, piece: null, night: 0,
@@ -17,9 +17,8 @@
       // 設備：爐床等級決定最高溫，風箱等級決定火力穩定度
       const eq = G.Career ? G.Career.equip() : { maxT: 1480, wob: 10 };
       this.t = (this.t || 0) + dt;
-      const wob = eq.wob + (G.S && G.S.hard ? 80 : 0); // 沒練過的刀：火候更難掌握
-      let target = bel ? eq.maxT + (Math.sin(this.t * 1.7) + Math.sin(this.t * 4.3) * 0.6) * wob : 860;
-      this.fire = G.approach(this.fire, target, bel ? 0.5 : 0.16, dt);
+      const target = bel ? eq.maxT : 860;
+      this.fire = G.approach(this.fire, target, bel ? eq.rate : 0.16, dt);
       G.audio.setFire(G.clamp((this.fire - 800) / 600, 0, 1));
       const p = this.piece;
       if (p && !p.noSim) {
@@ -141,10 +140,8 @@
       k: {}, // 刀裝（拵）
       pot: {}, // 陶藝
     };
-    G.S.hard = G.S.mode !== 'tutorial' && G.Career ? G.Career.hardOf(blade) : 0;
     G.learned.length = 0;
     if (G.Staff) G.Staff.sakite = false;
-    if (G.S.hard) setTimeout(() => ui.toast(`⚠ 你還沒做好過「${G.blade(blade.prereq).name}」。這一把的火候和手感都很難掌握：火會忽大忽小、敲打容易偏、淬火容易失敗。`, 'warn', 7000), 600);
     G.goto(blade.flow[0]);
   };
 
@@ -232,7 +229,6 @@
         ui.toast('還沒「熔接溫度（沸く）」——顏色不夠白，鋼片還沒熔接上。', 'warn', 2000);
         return;
       }
-      if (Math.random() < 0.3 * (1 - G.hammerSkill())) { ui.toast('敲偏了，這一鎚沒打在正中。（敲打熟練度越高越準）', 'warn', 1400); G.Career && G.Career.skillUp('hammer', 0.3); return; }
       this.weld++;
       { const sc = R.anvilPos(); G.pop(this.weld >= this.need ? '熔接完成！' : '熔接！', this.weld >= this.need ? 'gold' : 'small', sc.x + G.rand(-40, 40), sc.y - 80); }
       G.Career && (G.Career.skillUp('hammer', 1), G.Career.skillUp('fire', 0.6));
@@ -498,7 +494,6 @@
       if (p.temp > 1150 && !this.hotWarned) { this.hotWarned = true; ui.toast('熱鍛塑形（火造り）的溫度不必那麼高：過熱會脫碳、晶粒變粗。', 'warn', 3500); }
       if (p.temp > 1150) S.kawaCarbon -= 0.004;
       const sk = G.hammerSkill();
-      if (Math.random() < 0.4 * (1 - sk)) i = G.clamp(i + (Math.random() < 0.5 ? -1 : 1) * (Math.random() < 0.3 ? 2 : 1), 0, NSEG - 1); // 落點偏移
       let k = Math.pow((p.temp > 900 ? 0.9 : 0.94) - 0.03 * sk, 1 / G.Blade.P.disp);
       if (!this._air) { G.Career && G.Career.skillUp('hammer', 0.4); const fw = G.Staff.follow(x, y + 10, p.temp); k = Math.pow(k, fw.power); }
       for (let j = -1; j <= 1; j++) {
@@ -669,11 +664,11 @@
       this.phase = 'quench';
       this.t = 0;
       const S = G.S, T = this.temps;
-      const fs = G.skill('fire'), hd = S.hard || 0; // 看火熟練度：容許範圍更寬；沒練過的刀：更窄
-      const soft = T.filter((t) => t < 730 - fs * 25 + hd * 35).length;
-      const hot = T.filter((t) => t > 880 + fs * 25 - hd * 45).length;
+      const fs = G.skill('fire'); // 看火熟練度：容許範圍更寬
+      const soft = T.filter((t) => t < 730 - fs * 25).length;
+      const hot = T.filter((t) => t > 880 + fs * 25).length;
       const max = Math.max(...T);
-      const crack = max > 960 + fs * 30 - hd * 45 || (hot >= 3 && Math.random() < 0.5 - fs * 0.3 + hd * 0.2) || (S.flaws.crack > 0.25 && Math.random() < 0.5) || (hd && Math.random() < 0.12);
+      const crack = max > 960 + fs * 30 || (hot >= 3 && Math.random() < 0.5 - fs * 0.3) || (S.flaws.crack > 0.25 && Math.random() < 0.5);
       G.Career && G.Career.skillUp('fire', !crack && !soft && !hot ? 25 : 8);
       const hi = S.hamonInfo || { mean: 0.3 };
       S.quench = { temps: T.slice(), soft, hot, crack, max };
