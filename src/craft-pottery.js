@@ -347,7 +347,6 @@
       if (this.reduce) this.T -= dt * 4; // 還原時燃燒不完全，溫度較難升
       const rate = (this.T - before) / dt; // 每秒升溫
       this.time += dt; this.maxT = Math.max(this.maxT, this.T);
-      if (G.Career && G.S.mode === 'career' && fuel) G.Career.burnWood(dt * 0.2);
       if (this.T < 650 && rate > 28) { this.fast += dt; if (!this.fastWarned && this.fast > 0.6) { this.fastWarned = true; ui.toast('升溫太快了！600°C 以前坯體裡還有水氣，石英也在約 573°C 轉化膨脹——太急會裂。', 'warn', 4000); } }
       if (Math.abs(this.T - this.peak) <= 25) { this.soak += dt; if (this.reduce && this.T > 1000) this.reduceTime += dt; }
       if (this.T > this.peak + 40) { this.over += dt; if (!this.overWarned) { this.overWarned = true; ui.toast('溫度超過頂溫了，釉會流、坯體可能軟化變形。', 'bad', 3000); } }

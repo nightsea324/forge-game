@@ -304,7 +304,7 @@ function run() {
       log('   快速完成的小刀 ' + G.STAGES.result.r.grade + ' ' + G.STAGES.result.r.total + '点');
     });
     step('陶藝：茶碗', () => {
-      const C = G.Career, d = C.data; d.inv.clay = 1; d.inv.wood = 30;
+      const C = G.Career, d = C.data; d.inv.clay = 1;
       const o = { id: 6, client: 'chajin', blade: 'chawan', min: 40, req: null, pay: 200, deadline: 99 };
       d.orders = [o]; C.accept(o);
       if (G.stageId !== 'neri') throw new Error('stage ' + G.stageId);
