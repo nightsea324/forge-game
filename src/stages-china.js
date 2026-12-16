@@ -9,7 +9,7 @@
     enter() {
       const F = G.Forge;
       F.night = 0;
-      this.piece = { temp: 25, loc: 'anvil', len: 0.7, coated: false };
+      this.piece = { temp: 25, loc: 'anvil', len: 0.7, coated: false, cool: 0.016 };
       this.weld = 0; this.need = 6; this.burnWarned = false; this.coatName = '泥漿';
       F.reset(this.piece);
       ui.title(G.stageTitle('jiagang'), '');

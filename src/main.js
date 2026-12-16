@@ -221,6 +221,7 @@
   }
 
   window.addEventListener('load', () => {
+    document.body.appendChild($('toasts')); // 提示放到最上層（不受 HUD 圖層限制）
     if ($('version')) { $('version').textContent = G.VERSION || ''; $('version').onclick = G.showChangelog; }
     resize();
     // 除錯：#stage=fold 直接跳到某工序；#stage=fold&skip 會略過開場說明

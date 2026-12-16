@@ -27,7 +27,7 @@
       const p = this.piece;
       if (p && !p.noSim) {
         if (p.loc === 'fire') p.temp = G.approach(p.temp, this.fire, 0.42, dt);
-        else p.temp = G.approach(p.temp, 25, 0.085, dt);
+        else p.temp = G.approach(p.temp, 25, p.cool || 0.03, dt); // 冷卻速度依鋼的厚薄：厚鋼塊慢、薄刀條快
       }
       R.cam.tx = p && p.loc === 'fire' ? -1 : 0;
     },
@@ -132,7 +132,7 @@
   G.STAGES.tsumi = {
     enter() {
       F.night = 0;
-      this.piece = { temp: 25, loc: 'anvil', len: 0.7, coated: false };
+      this.piece = { temp: 25, loc: 'anvil', len: 0.7, coated: false, cool: 0.016 };
       this.weld = 0; this.need = 8;
       this.burnWarned = false;
       F.reset(this.piece);
@@ -255,7 +255,7 @@
   G.STAGES.fold = {
     enter() {
       F.night = 0;
-      this.piece = { temp: 1000, loc: 'anvil', len: 0.75, coated: false, welded: true, weldHits: 0 };
+      this.piece = { temp: 1000, loc: 'anvil', len: 0.75, coated: false, welded: true, weldHits: 0, cool: 0.016 };
       this.dir = '十文字';
       F.reset(this.piece);
       ui.title(G.stageTitle('fold'), '');
@@ -425,7 +425,7 @@
   G.STAGES.hizukuri = {
     enter() {
       F.night = 0;
-      this.piece = { temp: 1000, loc: 'anvil' };
+      this.piece = { temp: 1000, loc: 'anvil', cool: 0.03 };
       this.w = new Array(NSEG).fill(1);
       this.kissaki = false; this.hits = 0;
       this.hotWarned = false;
