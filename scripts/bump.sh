@@ -12,5 +12,5 @@ case "${1:-patch}" in
   *) echo "用法：$0 [patch|minor]"; exit 1 ;;
 esac
 new="$MA.$MI.$PA"
-sed -i '' "s/$cur/$new/" "$f"
+sed "s/$cur/$new/" "$f" > "$f.tmp" && mv "$f.tmp" "$f"  # macOS 與 Windows（Git Bash）都能用
 echo "$cur -> $new"
